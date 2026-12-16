@@ -49,6 +49,7 @@ city-walk/
 ├── manifest.webmanifest# PWA 清单（名称、图标、主题色、启动方式）
 ├── service-worker.js   # 离线缓存（应用外壳预缓存 + 导航回退 + 字体运行时缓存）
 ├── icons/              # 应用图标（192 / 512 / maskable，由 icon.svg 生成）
+├── tests/smoke.cjs     # 轻量冒烟测试（主流程 + 降级分支 + PWA + 海报）
 ├── css/
 │   ├── style.css       # 蜡笔画风全局样式
 │   └── fonts.css       # 字体本机回退（离线时保持手写气质）
@@ -121,6 +122,30 @@ npx serve -l 8080
 - **成就体系**：数据驱动（`js/data.js` 的 `ACHIEVEMENTS`），按景点数 / 城市数 / 通关城市数 / 便签数 / 连续打卡天数解锁，共 10 枚，卡片展示进度条与达成状态
 - **足迹海报**：足迹页点击「生成海报」，将当前手绘地图（城市路线或全国大盘）与统计、成就摘要合成为 1000×1400 的 PNG，弹层内可预览、长按保存或点击下载
 
+## 自动化冒烟测试
+
+测试基于 Node + puppeteer-core 驱动本机 Chrome/Chromium，自动启动静态服务器，每个用例使用独立浏览器上下文，互不污染数据。
+
+```bash
+npm install     # 仅安装测试依赖 puppeteer-core
+npm test        # 运行全部冒烟用例
+# 指定浏览器或端口：
+CHROME_PATH=/usr/bin/chromium PORT=8099 npm test
+```
+
+覆盖用例（6 组）：
+
+| 用例 | 校验点 |
+| --- | --- |
+| 主流程 | 引导 → 五题 → 推荐 → 逐站打卡（含写便签）→ 足迹统计与便签墙 |
+| 存储 | 旧 localStorage 迁移、刷新后 IndexedDB 持久化、JSON 导出/导入、非法备份拒绝 |
+| LLM 降级 | 15s 超时（AbortController）、非 JSON 输出、AI 违背硬约束 → 均回退本地内容 |
+| 存储异常 | 模拟 IndexedDB 写入失败触发 `onError`；禁用 IndexedDB 时降级 localStorage 且数据保留 |
+| PWA | manifest 字段、Service Worker 预缓存清单、离线重载并完成推荐流程 |
+| 分享 | 成就墙渲染、足迹海报生成 1000×1400 PNG |
+
+> 测试依赖本机已安装 Chrome / Chromium（可用 `CHROME_PATH` 指定），不参与应用运行时。
+
 ## 数据存储与备份
 
 | 项目 | 说明 |
@@ -186,3 +211,15 @@ npx serve -l 8080
 - 真实地理位置与城市轮廓数据（接入地图 API）
 - 多城市旅程并行与历史旅程归档
 - 便签墙导出整墙图片 / 更多分享模板
+
+## 变更记录
+
+开发分支：`dev`（master 保持原版本，未做任何改动与合并）
+
+| 提交主题 | 主要内容 |
+| --- | --- |
+| 存储升级 | localStorage → IndexedDB（内存缓存 + 异步落盘），旧数据自动迁移，IndexedDB 不可用降级 localStorage，写入异常通知，旅程数据 JSON 导出/导入 |
+| PWA 离线 | manifest、应用图标、Service Worker 预缓存与离线回退、Google Fonts 异步加载 + `css/fonts.css` 本机字体回退 |
+| 分享留存 | 打卡成就体系（10 枚，数据驱动）、连续打卡与累计统计、手绘足迹海报（1000×1400 PNG 导出） |
+| 代码拆分 | 全量迁移 ES Modules，`views.js` 拆分为 `js/views/` 下 10 个页面模块，公共工具集中复用 |
+| 冒烟测试 | `tests/smoke.cjs` 覆盖主流程、存储迁移、LLM 超时/JSON 容错/硬约束降级、存储异常降级、PWA 离线与海报导出 |

@@ -1,0 +1,437 @@
+#!/usr/bin/env node
+/**
+ * tests/smoke.cjs —— 拾光漫步轻量冒烟测试
+ *
+ * 覆盖范围：
+ * 1. 主流程：引导 → 五题 → 推荐 → 逐站打卡（含写便签）→ 足迹
+ * 2. 存储：旧 localStorage 自动迁移到 IndexedDB、刷新持久化、JSON 导出/导入、非法导入拒绝
+ * 3. 降级分支：LLM 超时（AbortController）/ 非 JSON 输出 / AI 违背硬约束 → 本地兜底
+ * 4. 存储异常：IndexedDB 写入失败（模拟配额溢出）触发 onError；IndexedDB 不可用时降级 localStorage
+ * 5. PWA：manifest、Service Worker 预缓存、离线重新加载并完成推荐流程
+ * 6. 分享：足迹海报生成（1000x1400 PNG）
+ *
+ * 运行：npm test
+ * 依赖：Node 18+、Python 3（静态服务器）、本机 Chrome / Chromium
+ * 可通过 CHROME_PATH 指定浏览器路径，通过 PORT 指定端口。
+ */
+'use strict';
+
+const { spawn } = require('child_process');
+const http = require('http');
+const path = require('path');
+const puppeteer = require('puppeteer-core');
+
+const ROOT = path.resolve(__dirname, '..');
+const PORT = Number(process.env.PORT || 8099);
+const BASE = `http://127.0.0.1:${PORT}/`;
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/opt/google/chrome/chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  ].filter(Boolean);
+  const fs = require('fs');
+  for (const p of candidates) {
+    try { if (fs.existsSync(p)) return p; } catch (e) { /* 忽略 */ }
+  }
+  throw new Error('未找到 Chrome/Chromium，请设置 CHROME_PATH 环境变量');
+}
+
+function waitForServer(url, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs || 15000);
+  return new Promise((resolve, reject) => {
+    (function poll() {
+      const req = http.get(url, (res) => {
+        res.resume();
+        resolve();
+      });
+      req.on('error', () => {
+        if (Date.now() > deadline) reject(new Error('静态服务器启动超时'));
+        else setTimeout(poll, 200);
+      });
+    })();
+  });
+}
+
+/** 每个用例独立的浏览器上下文，避免 localStorage / IndexedDB 相互污染 */
+async function freshPage(browser, initScript) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  if (initScript) await page.evaluateOnNewDocument(initScript);
+  return { context, page, errors };
+}
+
+function assert(cond, message) {
+  if (!cond) throw new Error('断言失败：' + message);
+}
+
+/* ================= 用例 ================= */
+
+const tests = [];
+function test(name, fn) { tests.push({ name, fn }); }
+
+test('主流程：引导 → 五题 → 推荐 → 逐站打卡 → 足迹', async (browser) => {
+  const { context, page, errors } = await freshPage(browser);
+  await page.goto(BASE, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('#btn-start');
+  await page.click('#btn-start');
+  await page.waitForSelector('#btn-quiz');
+
+  await page.click('#btn-quiz');
+  await page.waitForSelector('.quiz-question');
+  for (let i = 0; i < 5; i++) {
+    const opts = await page.$$('.keyword-sticker');
+    await opts[i % opts.length].click();
+    await page.click('#btn-next');
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  await page.waitForSelector('.result-city-name', { timeout: 20000 });
+  const city = await page.$eval('.result-city-name', (el) => el.textContent.trim());
+  assert(city.length > 0, '推荐结果应展示城市名');
+  const spotCount = await page.$$eval('.spot-row', (els) => els.length);
+  assert(spotCount > 0, '推荐结果应包含打卡点');
+
+  await page.click('#btn-begin-trip');
+  await page.waitForSelector('#btn-done, #btn-note');
+  for (let i = 0; i < spotCount; i++) {
+    await page.waitForSelector('#btn-done, #btn-note');
+    if (i === 1) {
+      await page.click('#btn-done-note');
+      await page.waitForSelector('#ne-text');
+      await page.type('#ne-text', '第一次来，风很舒服');
+      await page.click('#ne-save');
+      await new Promise((r) => setTimeout(r, 400));
+    } else {
+      await page.click('#btn-done');
+      await new Promise((r) => setTimeout(r, 350));
+    }
+  }
+
+  await page.waitForSelector('.achieve-grid', { timeout: 20000 });
+  const stats = await page.evaluate(() => window.AppStore.getStats());
+  assert(stats.cities === 1, '完成打卡后应有 1 座城市，实际 ' + stats.cities);
+  assert(stats.spots === 4, '应完成 4 个打卡点，实际 ' + stats.spots);
+  assert(stats.finishedCities === 1, '走完全程的城市数应为 1');
+  assert(stats.notes === 1, '应写入 1 张便签');
+
+  // 便签墙能看到刚写的便签
+  await page.goto(BASE + '#/notes', { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.sticky-note');
+  assert((await page.$$('.sticky-note')).length === 1, '便签墙应展示 1 张便签');
+
+  assert(errors.length === 0, '页面不应有 JS 报错：' + errors.join(' | '));
+  await context.close();
+});
+
+test('存储：旧数据迁移、刷新持久化、导出与导入', async (browser) => {
+  const { context, page, errors } = await freshPage(browser, () => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('citywalk_onboarded', 'true');
+    localStorage.setItem('citywalk_visited', JSON.stringify({
+      chengdu: { visitedAt: 1700000000000, doneSpots: ['cd-panda'], finished: false }
+    }));
+    localStorage.setItem('citywalk_notes', JSON.stringify([
+      { id: 'legacy1', cityId: 'chengdu', spotId: 'cd-panda', text: '旧版便签', img: '', color: '#fff3b8', x: 10, y: 10, rotate: '0', polished: false, createdAt: 1700000000000 }
+    ]));
+  });
+
+  await page.goto(BASE, { waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => document.querySelector('.view-title'));
+  const migrated = await page.evaluate(() => ({
+    mode: window.AppStore.mode(),
+    visited: Object.keys(window.AppStore.getVisited()),
+    notes: window.AppStore.getNotes().map((n) => n.text),
+    legacyKey: localStorage.getItem('citywalk_visited'),
+    migratedFlag: localStorage.getItem('citywalk_migrated')
+  }));
+  assert(migrated.mode === 'idb', '应使用 IndexedDB 存储，实际 ' + migrated.mode);
+  assert(migrated.visited.join(',') === 'chengdu', '旧游览记录应迁移成功');
+  assert(migrated.notes[0] === '旧版便签', '旧便签应迁移成功');
+  assert(migrated.legacyKey === null, '迁移后应清理 localStorage 旧键');
+  assert(migrated.migratedFlag === '1', '应写入迁移完成标记');
+
+  // 新增数据 → 刷新后仍在（IndexedDB 持久化）
+  await page.evaluate(() => {
+    window.AppStore.markSpotDone('chengdu', 'cd-kuanzhai');
+    window.AppStore.addNote({ cityId: 'chengdu', spotId: 'cd-kuanzhai', text: '新版便签', img: '', color: '#ffd6d6', x: 20, y: 30, rotate: '1', polished: false });
+  });
+  await page.reload({ waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => document.querySelector('.view-title'));
+  const persisted = await page.evaluate(() => ({
+    done: window.AppStore.getCityVisit('chengdu').doneSpots,
+    notes: window.AppStore.getNotes().map((n) => n.text)
+  }));
+  assert(persisted.done.indexOf('cd-kuanzhai') !== -1, '刷新后打卡记录应保留');
+  assert(persisted.notes.indexOf('新版便签') !== -1, '刷新后便签应保留');
+
+  // 导出 → 修改 → 导入往返
+  const imported = await page.evaluate(async () => {
+    const dump = window.AppStore.exportData();
+    dump.data.notes = [];
+    await window.AppStore.importData(dump);
+    return { notes: window.AppStore.getNotes().length, keys: Object.keys(dump.data) };
+  });
+  assert(imported.notes === 0, '导入后便签应被覆盖为空');
+  assert(imported.keys.length === 6, '导出应包含 6 个数据键');
+
+  const rejected = await page.evaluate(async () => {
+    try { await window.AppStore.importData({ foo: 1 }); return 'NOT_REJECTED'; }
+    catch (e) { return e.message; }
+  });
+  assert(rejected !== 'NOT_REJECTED', '非法备份应被拒绝');
+
+  assert(errors.length === 0, '页面不应有 JS 报错：' + errors.join(' | '));
+  await context.close();
+});
+
+test('降级：LLM 超时 / 非 JSON 输出 / 违背硬约束均回退本地内容', async (browser) => {
+  // 1) 超时：把 15s 超时压缩为 50ms，fetch 永不返回并响应 abort
+  const { context, page, errors } = await freshPage(browser, () => {
+    const rawTimeout = window.setTimeout;
+    window.setTimeout = function (fn, ms) {
+      return rawTimeout(fn, ms === 15000 ? 50 : ms);
+    };
+    window.fetch = function (url, opts) {
+      return new Promise((resolve, reject) => {
+        if (opts && opts.signal) {
+          opts.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }
+      });
+    };
+  });
+  await page.goto(BASE, { waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => window.AppStore && document.querySelector('.welcome-wrap, .view-title'));
+  const timeoutResult = await page.evaluate(async () => {
+    window.AppStore.saveSettings({ llm: { baseUrl: 'https://mock.local/v1', apiKey: 'test-key', model: 'mock-model' } });
+    const res = await window.AppLLM.recommendCity({
+      mood: '想慢下来', region: '南方暖阳', terrain: '大海边', feature: '文艺小清新', activity: '发呆放空'
+    });
+    const city = window.AppData.getCity(res.cityId);
+    return { source: res.source, cityId: res.cityId, tags: city ? city.tags : [] };
+  });
+  assert(timeoutResult.source === 'local', 'LLM 超时应回退本地推荐，实际 ' + timeoutResult.source);
+  assert(timeoutResult.tags.indexOf('南方暖阳') !== -1, '本地兜底结果仍应满足硬约束（南方）');
+  assert(errors.length === 0, '超时降级不应抛出未捕获错误：' + errors.join(' | '));
+  await context.close();
+
+  // 2) 非 JSON 输出：接口返回 200 但内容是纯文本 → 解析失败回退预设
+  const second = await freshPage(browser, () => {
+    window.fetch = function () {
+      return Promise.resolve(new Response(JSON.stringify({
+        choices: [{ message: { content: '抱歉，我暂时无法以 JSON 回复。' } }]
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    };
+  });
+  const page2 = second.page;
+  await page2.goto(BASE, { waitUntil: 'networkidle2' });
+  await page2.waitForFunction(() => window.AppStore);
+  const nonJson = await page2.evaluate(async () => {
+    window.AppStore.saveSettings({ llm: { baseUrl: 'https://mock.local/v1', apiKey: 'k', model: 'm' } });
+    const spot = window.AppData.getSpot('chengdu', 'cd-panda');
+    const guide = await window.AppLLM.spotGuide('成都', spot);
+    const brief = await window.AppLLM.cityBrief(window.AppData.getCity('chengdu'));
+    return { guideSource: guide.source, intro: guide.intro, briefSource: brief.source };
+  });
+  assert(nonJson.guideSource === 'local', '非 JSON 输出应回退内置指南');
+  assert(typeof nonJson.intro === 'string' && nonJson.intro.length > 0, '回退指南应有内容');
+  assert(nonJson.briefSource === 'local', '非 JSON 输出应回退内置路线建议');
+  await second.context.close();
+
+  // 3) AI 返回合法 JSON 但违背硬约束：南方+海边却推荐北京 → 本地兜底
+  const third = await freshPage(browser, () => {
+    window.fetch = function () {
+      return Promise.resolve(new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ cityId: 'beijing', reason: '去北京看海（错误示例）' }) } }]
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    };
+  });
+  const page3 = third.page;
+  await page3.goto(BASE, { waitUntil: 'networkidle2' });
+  await page3.waitForFunction(() => window.AppStore);
+  const hard = await page3.evaluate(async () => {
+    window.AppStore.saveSettings({ llm: { baseUrl: 'https://mock.local/v1', apiKey: 'k', model: 'm' } });
+    const res = await window.AppLLM.recommendCity({ region: '南方暖阳', terrain: '大海边' });
+    const city = window.AppData.getCity(res.cityId);
+    return { source: res.source, cityId: res.cityId, tags: city.tags };
+  });
+  assert(hard.source === 'local', 'AI 违背硬约束时应回退本地推荐');
+  assert(hard.cityId !== 'beijing', '不应采纳违背硬约束的北京推荐');
+  assert(hard.tags.indexOf('南方暖阳') !== -1 && hard.tags.indexOf('大海边') !== -1,
+    '回退结果应同时满足南方与海边硬约束');
+  await third.context.close();
+});
+
+test('异常：IndexedDB 写入失败触发 onError，IndexedDB 不可用时降级 localStorage', async (browser) => {
+  // 1) 模拟配额溢出：让 IndexedDB 的 put 抛错
+  const first = await freshPage(browser);
+  await first.page.goto(BASE, { waitUntil: 'networkidle2' });
+  await first.page.waitForFunction(() => window.AppStore && window.AppStore.mode() === 'idb');
+  const quota = await first.page.evaluate(() => new Promise((resolve) => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    };
+    const timer = setTimeout(() => resolve('TIMEOUT'), 4000);
+    window.AppStore.onError(function (kind) {
+      clearTimeout(timer);
+      IDBObjectStore.prototype.put = original;
+      resolve(kind);
+    });
+    window.AppStore.addNote({ cityId: 'chengdu', spotId: 'cd-panda', text: '配额溢出测试', img: '', color: '#fff3b8', x: 1, y: 1, rotate: '0', polished: false });
+  }));
+  assert(quota === 'indexedDB', '写入失败应触发 indexedDB 类型错误通知，实际 ' + quota);
+  await first.context.close();
+
+  // 2) 禁用 IndexedDB → 降级 localStorage，刷新后数据仍在
+  const second = await freshPage(browser, () => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true });
+  });
+  await second.page.goto(BASE, { waitUntil: 'networkidle2' });
+  await second.page.waitForFunction(() => window.AppStore && document.querySelector('.welcome-wrap, .view-title'));
+  const mode = await second.page.evaluate(() => window.AppStore.mode());
+  assert(mode === 'local', 'IndexedDB 不可用时应降级 localStorage，实际 ' + mode);
+  await second.page.evaluate(() => {
+    window.AppStore.addNote({ cityId: 'chengdu', spotId: 'cd-panda', text: '降级便签', img: '', color: '#fff3b8', x: 1, y: 1, rotate: '0', polished: false });
+  });
+  await second.page.reload({ waitUntil: 'networkidle2' });
+  await second.page.waitForFunction(() => window.AppStore && window.AppStore.mode() === 'local');
+  const legacyNote = await second.page.evaluate(() => window.AppStore.getNotes().map((n) => n.text));
+  assert(legacyNote.indexOf('降级便签') !== -1, '降级模式下便签应写入 localStorage 并保留');
+  await second.context.close();
+});
+
+test('PWA：manifest、Service Worker 预缓存与离线可用', async (browser) => {
+  const { context, page, errors } = await freshPage(browser);
+  await page.goto(BASE, { waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => document.querySelector('.welcome-wrap, .view-title'));
+
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel="manifest"]');
+    const resp = await fetch(link.href);
+    const data = await resp.json();
+    return { status: resp.status, name: data.name, icons: data.icons.length, display: data.display };
+  });
+  assert(manifest.status === 200, 'manifest 应可访问');
+  assert(manifest.icons >= 3, 'manifest 应包含 192/512/maskable 图标');
+  assert(manifest.display === 'standalone', 'manifest 应为独立窗口模式');
+
+  const sw = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    // 等待控制权，确保刷新时走缓存
+    if (!navigator.serviceWorker.controller) {
+      await new Promise((resolve) => {
+        navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+        setTimeout(resolve, 3000);
+      });
+    }
+    const cacheNames = await caches.keys();
+    const coreName = cacheNames.filter((k) => k.indexOf('citywalk-core-') === 0)[0];
+    const cache = await caches.open(coreName);
+    const keys = (await cache.keys()).map((r) => new URL(r.url).pathname);
+    return { controller: !!navigator.serviceWorker.controller, keys: keys };
+  });
+  assert(sw.controller, '页面应被 Service Worker 接管');
+  assert(sw.keys.indexOf('/js/app.js') !== -1, '应预缓存入口脚本');
+  assert(sw.keys.indexOf('/js/views/footprint.js') !== -1, '应预缓存拆分后的视图模块');
+
+  await page.setOfflineMode(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('.welcome-wrap, .view-title'), { timeout: 20000 });
+  if (await page.$('#btn-start')) {
+    await page.click('#btn-start');
+    await page.waitForSelector('#btn-quiz');
+  }
+  await page.click('#btn-quiz');
+  await page.waitForSelector('.quiz-question');
+  for (let i = 0; i < 5; i++) {
+    await page.click('.keyword-sticker');
+    await page.click('#btn-next');
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  await page.waitForSelector('.result-city-name', { timeout: 20000 });
+  assert(errors.length === 0, '离线流程不应有 JS 报错：' + errors.join(' | '));
+  await context.close();
+});
+
+test('分享：足迹海报生成 1000x1400 PNG', async (browser) => {
+  const { context, page, errors } = await freshPage(browser, () => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('citywalk_onboarded', 'true');
+    localStorage.setItem('citywalk_visited', JSON.stringify({
+      chengdu: { visitedAt: Date.now(), doneSpots: ['cd-panda', 'cd-kuanzhai'], finished: false }
+    }));
+  });
+  await page.goto(BASE + '#/footprint', { waitUntil: 'networkidle2' });
+  await page.waitForSelector('.achieve-grid');
+  const achievementCount = await page.$$eval('.achieve-card', (els) => els.length);
+  assert(achievementCount === 10, '应展示 10 枚成就，实际 ' + achievementCount);
+
+  await page.click('#btn-poster');
+  await page.waitForSelector('.poster-img', { timeout: 20000 });
+  const poster = await page.evaluate(() => {
+    const img = document.querySelector('.poster-img');
+    return { w: img.naturalWidth, h: img.naturalHeight, isPng: img.src.indexOf('data:image/png') === 0 };
+  });
+  assert(poster.w === 1000 && poster.h === 1400, '海报尺寸应为 1000x1400，实际 ' + poster.w + 'x' + poster.h);
+  assert(poster.isPng, '海报应为 PNG dataURL');
+  assert(errors.length === 0, '海报生成不应有 JS 报错：' + errors.join(' | '));
+  await context.close();
+});
+
+/* ================= 执行器 ================= */
+
+(async () => {
+  let server;
+  let browser;
+  let failed = 0;
+  const started = Date.now();
+
+  try {
+    console.log('启动静态服务器：' + BASE);
+    server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], {
+      cwd: ROOT,
+      stdio: 'ignore'
+    });
+    await waitForServer(BASE);
+
+    console.log('启动浏览器：' + findChrome());
+    browser = await puppeteer.launch({
+      executablePath: findChrome(),
+      headless: 'new',
+      args: ['--no-sandbox', '--disable-dev-shm-usage']
+    });
+
+    for (const t of tests) {
+      const t0 = Date.now();
+      try {
+        await t.fn(browser);
+        console.log('  ✓ ' + t.name + ' (' + (Date.now() - t0) + 'ms)');
+      } catch (e) {
+        failed++;
+        console.error('  ✗ ' + t.name + '\n    ' + (e && e.message));
+        console.error(e && e.stack ? String(e.stack).split('\n').slice(1, 4).join('\n') : '');
+      }
+    }
+  } catch (e) {
+    failed++;
+    console.error('运行环境准备失败：', e);
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    if (server) server.kill();
+  }
+
+  const total = tests.length;
+  console.log('\n结果：' + (total - failed) + '/' + total + ' 通过，耗时 ' + Math.round((Date.now() - started) / 1000) + 's');
+  process.exit(failed ? 1 : 0);
+})();

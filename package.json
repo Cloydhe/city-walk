@@ -4,7 +4,9 @@
   "private": true,
   "description": "拾光漫步 · 蜡笔手绘风的城市散步打卡 Web 应用（纯静态前端）",
   "scripts": {
-    "serve": "python3 -m http.server 8080"
+    "serve": "python3 -m http.server 8080",
+    "test": "node tests/smoke.cjs",
+    "test:smoke": "node tests/smoke.cjs"
   },
   "repository": {
     "type": "git",
