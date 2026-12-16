@@ -106,6 +106,13 @@ function recommendCity(selections) {
     });
   }
 
+  /** 字符串稳定散列：同分城市按「作答内容 + 城市 id」选一个，既确定又不总是偏向数组靠前的城市 */
+  function hashStr(str) {
+    var h = 0;
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+    return Math.abs(h);
+  }
+
   /** 本地兜底：硬约束过滤 → 软偏好加权计分 */
   function localMatch() {
     // 1. 硬约束过滤：不满足南北/地貌的城市直接剔除
@@ -114,10 +121,14 @@ function recommendCity(selections) {
     if (!candidates.length) candidates = cities.slice();
 
     // 3. 软偏好加权计分（回退场景下硬约束命中额外给高权重，保证优先满足地理约束）
-    var best = null, bestScore = -1;
+    //    同分并列时：优先未游览城市 → 再按作答内容的稳定散列挑选，避免城市变多后总推荐列表首个城市
+    var softDims = Object.keys(SOFT_WEIGHTS);
+    var selKey = [selections.mood, selections.region, selections.terrain, selections.feature, selections.activity].join('|');
+    var visited = AppStore.getVisited() || {};
+    var best = null, bestScore = -1, bestUnvisited = false, bestTie = -1;
     candidates.forEach(function (city) {
       var score = 0;
-      Object.keys(SOFT_WEIGHTS).forEach(function (dim) {
+      softDims.forEach(function (dim) {
         var val = selections[dim];
         if (val && city.tags.indexOf(val) !== -1) score += SOFT_WEIGHTS[dim];
       });
@@ -125,7 +136,12 @@ function recommendCity(selections) {
         var val = selections[dim];
         if (val && val !== '都可以' && city.tags.indexOf(val) !== -1) score += 3;
       });
-      if (score > bestScore) { bestScore = score; best = city; }
+      var unvisited = !visited[city.id];
+      var tie = hashStr(selKey + '#' + city.id);
+      var better = score > bestScore ||
+        (score === bestScore && unvisited && !bestUnvisited) ||
+        (score === bestScore && unvisited === bestUnvisited && tie > bestTie);
+      if (better) { best = city; bestScore = score; bestUnvisited = unvisited; bestTie = tie; }
     });
     console.log('[CityWalk][LLM] 本地推荐 city=' + best.id + ' score=' + bestScore + ' 候选数=' + candidates.length);
     return { cityId: best.id, reason: best.desc, source: 'local' };

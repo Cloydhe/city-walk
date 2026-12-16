@@ -50,14 +50,63 @@ var CHINA_PATH =
 var HAINAN_PATH = 'M 462 608 C 470 600 485 600 492 610 C 498 620 490 632 476 632 C 464 632 456 620 462 608 Z';
 var TAIWAN_PATH = 'M 612 514 C 620 508 628 514 626 530 C 624 546 616 552 610 544 C 605 536 606 522 612 514 Z';
 
-/** 密集城市标签微调：避免与邻国界线/岛屿重叠（dx/dy 偏移，anchor 对齐） */
-var LABEL_ADJUST = {
-  xiamen: { dx: -14, anchor: 'end' },
-  hangzhou: { dx: -14, anchor: 'end' },
-  qingdao: { dx: -14, anchor: 'end' },
-  chongqing: { dy: 10 },
-  shanghai: { dy: -6 }
-};
+/**
+ * 全国地图标签排版
+ * 城市点位增加到 80+ 后，东部沿海点位非常密集；这里用「贪心候选方位」做碰撞避让：
+ * 每座城市依次尝试右/左/上/下/斜角/远距离引线等候选位置，找到不与已放置文字、
+ * 任何城市点位、画布边界冲突的位置才落字；实在放不下则隐藏文字（点位保留并带悬浮提示），
+ * 保证点位清晰、文字不重叠。
+ */
+var LABEL_FONT = 11;
+var LABEL_PAD = 2;
+var LABEL_OFFSETS = [
+  { dx: 12, dy: 4, anchor: 'start' },
+  { dx: -12, dy: 4, anchor: 'end' },
+  { dx: 0, dy: -10, anchor: 'middle' },
+  { dx: 0, dy: 16, anchor: 'middle' },
+  { dx: 11, dy: -7, anchor: 'start' },
+  { dx: -11, dy: -7, anchor: 'end' },
+  { dx: 11, dy: 15, anchor: 'start' },
+  { dx: -11, dy: 15, anchor: 'end' },
+  { dx: 26, dy: 4, anchor: 'start' },
+  { dx: -26, dy: 4, anchor: 'end' },
+  { dx: 0, dy: -25, anchor: 'middle' },
+  { dx: 0, dy: 31, anchor: 'middle' },
+  { dx: 36, dy: -8, anchor: 'start' },
+  { dx: -36, dy: -8, anchor: 'end' },
+  { dx: 0, dy: -36, anchor: 'middle' },
+  { dx: 0, dy: 42, anchor: 'middle' }
+];
+
+/** 按文字基线估算包围盒（中文字符按一个字号宽度计） */
+function labelRect(name, cx, cy, opt) {
+  var w = name.length * LABEL_FONT;
+  var h = LABEL_FONT;
+  var left = cx + opt.dx;
+  if (opt.anchor === 'end') left -= w;
+  else if (opt.anchor === 'middle') left -= w / 2;
+  var top = cy + opt.dy - h;
+  return {
+    x: left - LABEL_PAD,
+    y: top - LABEL_PAD,
+    w: w + LABEL_PAD * 2,
+    h: h + LABEL_PAD * 2,
+    cx: left + w / 2,
+    cy: top + h / 2
+  };
+}
+
+function rectsOverlap(a, b) {
+  return !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
+}
+
+/** 文字包围盒是否压到某个城市点位 */
+function rectHitsDot(r, dx, dy, rad) {
+  var nx = Math.max(r.x, Math.min(dx, r.x + r.w));
+  var ny = Math.max(r.y, Math.min(dy, r.y + r.h));
+  var ox = nx - dx, oy = ny - dy;
+  return ox * ox + oy * oy < rad * rad;
+}
 
 /**
  * 渲染全国地图大盘
@@ -66,22 +115,59 @@ var LABEL_ADJUST = {
  * @returns {string} svg html
  */
 function renderChinaMap(cities, visitedIds) {
-  var dots = cities.map(function (c) {
+  var dotNodes = [];
+  var labelNodes = [];
+  var placedRects = [];
+
+  // 先画所有点位（保持城市库顺序，层级稳定）
+  cities.forEach(function (c) {
     var visited = visitedIds.indexOf(c.id) !== -1;
     var dotColor = visited ? '#d94f3d' : '#b9ac9c';
-    // 密集城市标签微调，防止文字与边界/岛屿/其他标签重叠
-    var adj = LABEL_ADJUST[c.id] || {};
-    var labelX = c.mapX + (adj.dx != null ? adj.dx : 14);
-    var labelY = c.mapY + 5 + (adj.dy || 0);
-    var anchor = adj.anchor || 'start';
-    var label =
+    dotNodes.push(
       '<g class="map-city' + (visited ? ' visited' : '') + '" data-city="' + c.id + '" style="cursor:pointer">' +
-      '<circle cx="' + c.mapX + '" cy="' + c.mapY + '" r="' + (visited ? 10 : 6) + '" fill="' + dotColor + '" stroke="#fff8ec" stroke-width="2.5" filter="url(#crayon-strong)"/>' +
-      (visited ? '<circle cx="' + c.mapX + '" cy="' + c.mapY + '" r="15" fill="none" stroke="#d94f3d" stroke-width="1.5" stroke-dasharray="4 4" class="map-pulse"/>' : '') +
-      '<text x="' + labelX + '" y="' + labelY + '" text-anchor="' + anchor + '" class="map-city-label' + (visited ? ' visited' : '') + '">' + c.name + '</text>' +
-      '</g>';
-    return label;
-  }).join('');
+      '<title>' + c.name + (visited ? '（已打卡）' : '') + '</title>' +
+      (visited ? '<circle cx="' + c.mapX + '" cy="' + c.mapY + '" r="12" fill="none" stroke="#d94f3d" stroke-width="1.5" stroke-dasharray="4 4" class="map-pulse"/>' : '') +
+      '<circle cx="' + c.mapX + '" cy="' + c.mapY + '" r="' + (visited ? 7 : 4.5) + '" fill="' + dotColor + '" stroke="#fff8ec" stroke-width="2.2" filter="url(#crayon-strong)"/>' +
+      '</g>');
+  });
+
+  // 已打卡城市优先获得标签位置，其次按城市库顺序
+  var order = cities.map(function (c, i) {
+    return { c: c, visited: visitedIds.indexOf(c.id) !== -1, i: i };
+  }).sort(function (a, b) {
+    return (b.visited - a.visited) || (a.i - b.i);
+  });
+
+  order.forEach(function (item) {
+    var c = item.c;
+    var chosen = null;
+    for (var k = 0; k < LABEL_OFFSETS.length; k++) {
+      var opt = LABEL_OFFSETS[k];
+      var rect = labelRect(c.name, c.mapX, c.mapY, opt);
+      // 画布边界
+      if (rect.x < 2 || rect.y < 2 || rect.x + rect.w > 798 || rect.y + rect.h > 638) continue;
+      // 不压已有文字
+      if (placedRects.some(function (r) { return rectsOverlap(rect, r); })) continue;
+      // 不压任何城市点位（半径 5，留 1px 余量）
+      if (cities.some(function (o) { return rectHitsDot(rect, o.mapX, o.mapY, 6); })) continue;
+      chosen = { rect: rect, opt: opt };
+      break;
+    }
+    if (!chosen) return; // 位置实在不够时只保留点位与悬浮提示
+    placedRects.push(chosen.rect);
+    var leader = '';
+    // 远距离偏移加一条细引线，保持“地图标注”的手绘感
+    if (Math.abs(chosen.opt.dx) >= 24 || Math.abs(chosen.opt.dy) >= 24) {
+      leader = '<line x1="' + c.mapX + '" y1="' + c.mapY + '" x2="' + chosen.rect.cx + '" y2="' + chosen.rect.cy +
+        '" stroke="#b9ac9c" stroke-width="1.2" stroke-dasharray="2 3" filter="url(#crayon-strong)"/>';
+    }
+    labelNodes.push(
+      '<g class="map-city-label-group' + (item.visited ? ' visited' : '') + '" data-label-city="' + c.id + '">' +
+      leader +
+      '<text x="' + (c.mapX + chosen.opt.dx) + '" y="' + (c.mapY + chosen.opt.dy) + '" text-anchor="' + chosen.opt.anchor +
+      '" class="map-city-label' + (item.visited ? ' visited' : '') + '">' + c.name + '</text>' +
+      '</g>');
+  });
 
   return '' +
     '<svg class="china-map" viewBox="0 0 800 640" xmlns="http://www.w3.org/2000/svg">' +
@@ -96,7 +182,8 @@ function renderChinaMap(cities, visitedIds) {
     // 内部装饰：山脉（青藏高原方向）与云（西北）
     '<path d="M 180 330 l 18 -24 l 18 24 M 206 330 l 14 -18 l 14 18" fill="none" stroke="#b9a888" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#crayon-strong)"/>' +
     '<path d="M 250 180 q 12 -14 26 0 q 12 -10 20 2" fill="none" stroke="#c9b998" stroke-width="2.5" stroke-linecap="round" filter="url(#crayon-strong)"/>' +
-    dots +
+    dotNodes.join('') +
+    labelNodes.join('') +
     '</svg>';
 }
 

@@ -961,9 +961,19 @@ body {
 .china-map, .city-map, .route-mini { width: 100%; height: auto; display: block; }
 .route-mini { max-width: 380px; margin: 0 auto; }
 
-.map-city-label { font-size: 19px; fill: var(--ink-light); font-family: var(--font-body); }
+/* 全国城市密集，标签字号收敛到 11px，并描一圈纸色描边保证在轮廓线上也清晰 */
+.map-city-label {
+  font-size: 11px;
+  fill: var(--ink-light);
+  font-family: var(--font-body);
+  stroke: #fbf3e2;
+  stroke-width: 2.4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
 .map-city-label.visited { fill: var(--crayon-red); font-weight: bold; }
 .map-city:hover circle { stroke: var(--crayon-red); }
+.map-city-label-group { pointer-events: none; }
 
 .map-pulse { animation: pulseRing 1.8s ease-out infinite; }
 @keyframes pulseRing {

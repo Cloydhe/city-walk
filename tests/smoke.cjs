@@ -8,7 +8,8 @@
  * 3. 降级分支：LLM 超时（AbortController）/ 非 JSON 输出 / AI 违背硬约束 → 本地兜底
  * 4. 存储异常：IndexedDB 写入失败（模拟配额溢出）触发 onError；IndexedDB 不可用时降级 localStorage
  * 5. PWA：manifest、Service Worker 预缓存、离线重新加载并完成推荐流程
- * 6. 分享：足迹海报生成（1000x1400 PNG）
+ * 6. 分享：足迹海报生成（1000x1400 PNG）、全国地图城市点位与标签排版
+ * 7. 城市库：全国省级行政区覆盖、字段完整性、点位间距与推荐矩阵
  *
  * 运行：npm test
  * 依赖：Node 18+、Python 3（静态服务器）、本机 Chrome / Chromium
@@ -119,7 +120,7 @@ test('主流程：引导 → 五题 → 推荐 → 逐站打卡 → 足迹', asy
   await page.waitForSelector('.achieve-grid', { timeout: 20000 });
   const stats = await page.evaluate(() => window.AppStore.getStats());
   assert(stats.cities === 1, '完成打卡后应有 1 座城市，实际 ' + stats.cities);
-  assert(stats.spots === 4, '应完成 4 个打卡点，实际 ' + stats.spots);
+  assert(stats.spots === spotCount, '应完成 ' + spotCount + ' 个打卡点，实际 ' + stats.spots);
   assert(stats.finishedCities === 1, '走完全程的城市数应为 1');
   assert(stats.notes === 1, '应写入 1 张便签');
 
@@ -377,6 +378,18 @@ test('分享：足迹海报生成 1000x1400 PNG', async (browser) => {
   const achievementCount = await page.$$eval('.achieve-card', (els) => els.length);
   assert(achievementCount === 10, '应展示 10 枚成就，实际 ' + achievementCount);
 
+  // 全国大盘：所有城市都应有可点击点位，且绝大多数城市能放下不重叠的文字标签
+  await page.click('#btn-toggle-map');
+  await page.waitForSelector('.china-map');
+  const mapInfo = await page.evaluate(() => ({
+    cities: window.AppData.CITIES.length,
+    dots: document.querySelectorAll('.map-city').length,
+    labels: document.querySelectorAll('.map-city-label').length
+  }));
+  assert(mapInfo.dots === mapInfo.cities, '全国地图应渲染全部城市点位，实际 ' + mapInfo.dots + '/' + mapInfo.cities);
+  assert(mapInfo.labels >= Math.ceil(mapInfo.cities * 0.85),
+    '至少 85% 城市应显示文字标签，实际 ' + mapInfo.labels + '/' + mapInfo.cities);
+
   await page.click('#btn-poster');
   await page.waitForSelector('.poster-img', { timeout: 20000 });
   const poster = await page.evaluate(() => {
@@ -386,6 +399,124 @@ test('分享：足迹海报生成 1000x1400 PNG', async (browser) => {
   assert(poster.w === 1000 && poster.h === 1400, '海报尺寸应为 1000x1400，实际 ' + poster.w + 'x' + poster.h);
   assert(poster.isPng, '海报应为 PNG dataURL');
   assert(errors.length === 0, '海报生成不应有 JS 报错：' + errors.join(' | '));
+  await context.close();
+});
+
+/* ================= 城市库与推荐矩阵 ================= */
+
+test('城市库：全国省级覆盖、数据完整、点位间距与地图标签不重叠', async () => {
+  const { pathToFileURL } = require('url');
+  const data = await import(pathToFileURL(path.join(ROOT, 'js/data.js')).href);
+  const map = await import(pathToFileURL(path.join(ROOT, 'js/map.js')).href);
+  const { CITIES, QUIZ_STEPS } = data;
+
+  // 34 个省级行政区各取一座代表城市，确保全国覆盖
+  const PROVINCES = {
+    北京: 'beijing', 天津: 'tianjin', 河北: 'shijiazhuang', 山西: 'taiyuan', 内蒙古: 'huhehaote',
+    辽宁: 'shenyang', 吉林: 'changchun', 黑龙江: 'haerbin', 上海: 'shanghai', 江苏: 'nanjing',
+    浙江: 'hangzhou', 安徽: 'hefei', 福建: 'xiamen', 江西: 'nanchang', 山东: 'qingdao',
+    河南: 'zhengzhou', 湖北: 'wuhan', 湖南: 'changsha', 广东: 'guangzhou', 广西: 'guilin',
+    海南: 'sanya', 重庆: 'chongqing', 四川: 'chengdu', 贵州: 'guiyang', 云南: 'dali',
+    西藏: 'lasa', 陕西: 'xian', 甘肃: 'lanzhou', 青海: 'xining', 宁夏: 'yinchuan',
+    新疆: 'wulumuqi', 香港: 'xianggang', 澳门: 'aomen', 台湾: 'taibei'
+  };
+  Object.keys(PROVINCES).forEach((p) => {
+    assert(data.default.getCity(PROVINCES[p]), '省级行政区「' + p + '」缺少代表城市');
+  });
+  assert(Object.keys(PROVINCES).length === 34, '省级行政区清单应为 34 个');
+
+  assert(CITIES.length >= 80, '城市库应扩充到 80 座以上，实际 ' + CITIES.length);
+  const allowedTags = new Set(QUIZ_STEPS.reduce((acc, s) => acc.concat(s.options), []));
+  const cityIds = new Set();
+  const spotIds = new Set();
+  const names = new Set();
+  CITIES.forEach((c) => {
+    assert(!cityIds.has(c.id), '城市 id 重复：' + c.id);
+    cityIds.add(c.id);
+    assert(!names.has(c.name), '城市名重复：' + c.name);
+    names.add(c.name);
+    ['name', 'slogan', 'color', 'desc'].forEach((k) => assert(c[k], c.id + ' 缺少 ' + k));
+    assert(c.spots.length >= 3, c.id + ' 打卡点少于 3 个');
+    assert(c.mapX > 0 && c.mapX < 800 && c.mapY > 0 && c.mapY < 640, c.id + ' 全国坐标越界');
+    c.tags.forEach((t) => assert(allowedTags.has(t), c.id + ' 含非法关键词：' + t));
+    assert(c.tags.indexOf('南方暖阳') !== -1 || c.tags.indexOf('北方辽阔') !== -1, c.id + ' 缺少南北标签');
+    assert(['大海边', '湖泊河流', '高山峡谷', '草原旷野', '平原古城'].some((t) => c.tags.indexOf(t) !== -1),
+      c.id + ' 缺少地貌标签');
+    c.spots.forEach((s) => {
+      assert(!spotIds.has(s.id), '打卡点 id 重复：' + s.id);
+      spotIds.add(s.id);
+      ['name', 'short', 'intro', 'tips', 'transport', 'extra'].forEach((k) => assert(s[k], s.id + ' 缺少 ' + k));
+      assert(s.mapX > 0 && s.mapX < 420 && s.mapY > 0 && s.mapY < 320, s.id + ' 城市地图坐标越界');
+    });
+  });
+  assert(spotIds.size >= 300, '打卡点总数应在 300 个以上，实际 ' + spotIds.size);
+
+  // 全国点位之间保持可见间距，避免两个城市圆点粘连
+  for (let i = 0; i < CITIES.length; i++) {
+    for (let j = i + 1; j < CITIES.length; j++) {
+      const a = CITIES[i], b = CITIES[j];
+      const d = Math.hypot(a.mapX - b.mapX, a.mapY - b.mapY);
+      assert(d >= 12, a.name + ' 与 ' + b.name + ' 点位过近：' + d.toFixed(1) + 'px');
+    }
+  }
+
+  // 地图标签：逐行解析输出，独立校验包围盒不与画布/彼此重叠
+  const svg = map.default.renderChinaMap(CITIES, ['chengdu', 'beijing']);
+  const labelRe = /<text x="([\d.]+)" y="([\d.]+)" text-anchor="(\w+)" class="map-city-label[^"]*">([^<]+)<\/text>/g;
+  const rects = [];
+  let m;
+  while ((m = labelRe.exec(svg))) {
+    const x = Number(m[1]), y = Number(m[2]), anchor = m[3], name = m[4];
+    const w = name.length * 11, h = 11;
+    const left = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
+    const rect = { x: left, y: y - h, w: w, h: h, name };
+    assert(rect.x >= 0 && rect.x + rect.w <= 800 && rect.y >= 0 && rect.y + rect.h <= 640,
+      '标签超出画布：' + name);
+    rects.push(rect);
+  }
+  assert(rects.length >= Math.ceil(CITIES.length * 0.85),
+    '至少 85% 城市应有文字标签，实际 ' + rects.length + '/' + CITIES.length);
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      const overlap = !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
+      assert(!overlap, '地图标签重叠：' + a.name + ' / ' + b.name);
+    }
+  }
+  assert((svg.match(/data-city="/g) || []).length === CITIES.length, '全国地图应输出全部城市点位');
+});
+
+test('推荐：15 种硬约束组合均满足地理条件且结果分散', async (browser) => {
+  const { context, page, errors } = await freshPage(browser);
+  await page.goto(BASE, { waitUntil: 'networkidle2' });
+  await page.waitForFunction(() => window.AppData && window.AppLLM);
+  const result = await page.evaluate(async () => {
+    const regions = ['南方暖阳', '北方辽阔', '都可以'];
+    const terrains = ['大海边', '湖泊河流', '高山峡谷', '草原旷野', '平原古城'];
+    const rows = [];
+    const t0 = performance.now();
+    for (const region of regions) {
+      for (const terrain of terrains) {
+        const res = await window.AppLLM.recommendCity({
+          mood: '想慢下来', region: region, terrain: terrain, feature: '地道美食', activity: '逛吃逛吃'
+        });
+        const city = window.AppData.getCity(res.cityId);
+        rows.push({ region: region, terrain: terrain, id: res.cityId, tags: city.tags, source: res.source });
+      }
+    }
+    return { rows: rows, cost: performance.now() - t0, total: window.AppData.CITIES.length };
+  });
+  result.rows.forEach((r) => {
+    assert(r.source === 'local', '未配置大模型时应走本地推荐');
+    assert(r.tags.indexOf(r.terrain) !== -1, r.region + '+' + r.terrain + ' 推荐结果缺少地貌标签');
+    if (r.region !== '都可以') {
+      assert(r.tags.indexOf(r.region) !== -1, r.region + '+' + r.terrain + ' 推荐结果违背南北约束');
+    }
+  });
+  const distinct = new Set(result.rows.map((r) => r.id)).size;
+  assert(distinct >= 7, '15 种硬约束组合应推荐出至少 7 座不同城市，实际 ' + distinct);
+  assert(result.cost < 1500, '15 次本地推荐耗时应低于 1.5s，实际 ' + Math.round(result.cost) + 'ms');
+  assert(errors.length === 0, '推荐矩阵不应有 JS 报错：' + errors.join(' | '));
   await context.close();
 });
 

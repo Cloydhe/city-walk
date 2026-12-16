@@ -58,7 +58,8 @@ var POSTER_H = 1400;
 
 /** 海报内嵌地图 SVG 的样式（脱离页面 CSS 也能正确栅格化文字） */
 var POSTER_SVG_CSS =
-  '.map-city-label{font-size:19px;fill:#7a6f63;font-family:"KaiTi","PingFang SC",sans-serif}' +
+  '.map-city-label{font-size:13px;fill:#7a6f63;font-family:"KaiTi","PingFang SC",sans-serif;' +
+  'stroke:#fbf3e2;stroke-width:2.4px;paint-order:stroke;stroke-linejoin:round}' +
   '.map-city-label.visited{fill:#d94f3d;font-weight:bold}' +
   '.city-spot-num{font-size:15px;font-weight:bold;fill:#fff8ec;text-anchor:middle;font-family:"KaiTi","PingFang SC",sans-serif}' +
   '.city-spot-label{font-size:14px;fill:#4a4039;text-anchor:middle;font-family:"KaiTi","PingFang SC",sans-serif}';
