@@ -51,12 +51,7 @@
     <div id="toast-root"></div>
   </div>
 
-  <!-- 依赖顺序：数据 → 存储 → 大模型 → 地图 → 视图 → 主控 -->
-  <script src="js/data.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/llm.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/views.js"></script>
-  <script src="js/app.js"></script>
+  <!-- ES Modules 入口：数据的依赖顺序由 import 关系保证（data → store → llm → map → views → app） -->
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

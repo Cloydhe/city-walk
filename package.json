@@ -10,9 +10,15 @@
     "type": "git",
     "url": "git+https://github.com/Cloydhe/city-walk.git"
   },
-  "keywords": ["city-walk", "travel", "pwa", "vanilla-js"],
+  "keywords": [
+    "city-walk",
+    "travel",
+    "pwa",
+    "vanilla-js"
+  ],
   "license": "ISC",
   "devDependencies": {
     "puppeteer-core": "^24.43.1"
-  }
+  },
+  "type": "module"
 }

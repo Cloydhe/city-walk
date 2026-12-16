@@ -11,7 +11,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v1';
+var CACHE_VERSION = 'v2';
 var CORE_CACHE = 'citywalk-core-' + CACHE_VERSION;
 var RUNTIME_CACHE = 'citywalk-runtime-' + CACHE_VERSION;
 
@@ -23,6 +23,7 @@ var CORE_ASSETS = [
   'css/fonts.css',
   'js/data.js',
   'js/store.js',
+  'js/state.js',
   'js/llm.js',
   'js/map.js',
   'js/views.js',
