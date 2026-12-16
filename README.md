@@ -58,7 +58,18 @@ city-walk/
     ├── state.js        # 全局内存态（选择进度 / 推荐结果 / 足迹浏览状态）
     ├── llm.js          # 大模型调用封装（超时控制 + JSON 容错 + 预设降级）
     ├── map.js          # 全国/城市手绘地图 SVG 渲染
-    ├── views.js        # 全部视图渲染与交互（含便签编辑器、拖动、海报合成）
+    ├── views/          # 视图层按页面拆分
+    │   ├── index.js    # 聚合为 AppViews（供路由使用）
+    │   ├── shared.js   # esc / 时间格式化 / toast / 跳转 / 下载等公共工具
+    │   ├── welcome.js  # 引导页
+    │   ├── recommend.js# 城市推荐与图鉴
+    │   ├── quiz.js     # 五层关键词流程
+    │   ├── result.js   # 推荐结果页
+    │   ├── spot.js     # 打卡点详情
+    │   ├── note-editor.js # 便签编辑器弹层
+    │   ├── notes.js    # 便签墙（拖动 / 筛选）
+    │   ├── footprint.js# 足迹、成就与海报
+    │   └── settings.js # 设置与数据管理
     └── app.js          # ES Module 入口：hash 路由、存储初始化、Service Worker 注册
 ```
 
@@ -134,6 +145,13 @@ npx serve -l 8080
   }
 }
 ```
+
+## 代码结构（ES Modules）
+
+- **入口唯一**：`js/app.js` 作为 `<script type="module">` 入口，按 `import` 关系加载数据、存储、LLM、地图与视图
+- **视图按页拆分**：`js/views/` 下每个页面一个模块，公共工具集中在 `shared.js`，由 `views/index.js` 聚合成 `AppViews`，路由只依赖 render 函数名
+- **公共工具复用**：`esc` / `fmtTime` / `toast` / `go` / `mount` / 下载与时间戳工具统一由 `shared.js` 提供，避免各页面重复实现
+- **内存状态**：`js/state.js` 单独管理选择进度、推荐结果与足迹浏览状态，刷新即重置
 
 ## 页面流程
 

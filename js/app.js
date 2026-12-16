@@ -4,7 +4,7 @@
  *           #/spot/:index | #/notes | #/footprint | #/settings
  */
 import AppStore from './store.js';
-import AppViews from './views.js';
+import AppViews from './views/index.js';
 import AppState from './state.js';
 import AppData from './data.js';
 import AppLLM from './llm.js';

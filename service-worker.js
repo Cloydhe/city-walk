@@ -11,7 +11,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v2';
+var CACHE_VERSION = 'v3';
 var CORE_CACHE = 'citywalk-core-' + CACHE_VERSION;
 var RUNTIME_CACHE = 'citywalk-runtime-' + CACHE_VERSION;
 
@@ -26,7 +26,17 @@ var CORE_ASSETS = [
   'js/state.js',
   'js/llm.js',
   'js/map.js',
-  'js/views.js',
+  'js/views/index.js',
+  'js/views/shared.js',
+  'js/views/welcome.js',
+  'js/views/recommend.js',
+  'js/views/quiz.js',
+  'js/views/result.js',
+  'js/views/spot.js',
+  'js/views/note-editor.js',
+  'js/views/notes.js',
+  'js/views/footprint.js',
+  'js/views/settings.js',
   'js/app.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
