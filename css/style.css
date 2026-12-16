@@ -138,7 +138,7 @@ body {
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: 28px 20px 64px;
+  padding: 20px 20px 40px;
 }
 
 /* 页面切换淡入 */
@@ -150,7 +150,7 @@ body {
 
 .view-title {
   font-family: var(--font-hand);
-  font-size: 2.1rem;
+  font-size: 1.95rem;
   color: var(--ink);
   display: inline-block;
   position: relative;
@@ -167,7 +167,7 @@ body {
   background-size: 40px 8px;
 }
 
-.view-subtitle { color: var(--ink-light); font-size: 1.05rem; margin-bottom: 26px; }
+.view-subtitle { color: var(--ink-light); font-size: 1.02rem; margin-bottom: 18px; }
 
 /* 蜡笔按钮 */
 .crayon-btn {
@@ -240,7 +240,7 @@ body {
 /* ================= 引导页 ================= */
 
 .welcome-wrap {
-  min-height: 100vh;
+  min-height: calc(100vh - 150px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -248,7 +248,7 @@ body {
   text-align: center;
   position: relative;
   overflow: hidden;
-  padding: 40px 20px;
+  padding: 24px 20px;
 }
 
 .welcome-deco { position: absolute; pointer-events: none; opacity: 0.9; }
