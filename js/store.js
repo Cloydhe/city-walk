@@ -286,6 +286,43 @@
       }
       return list;
     },
+    /**
+     * 连续打卡天数：从今天（今天未打卡则从昨天）向前连续计数
+     * 例：昨天与今天都有打卡 → 2；仅 3 天前有打卡 → 0
+     */
+    getStreak: function (nowTs) {
+      var days = this.getCheckins();
+      if (!days.length) return 0;
+      var set = {};
+      days.forEach(function (d) { set[d] = true; });
+      var cursor = new Date(nowTs == null ? Date.now() : nowTs);
+      if (!set[todayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+      var streak = 0;
+      while (set[todayKey(cursor)]) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      return streak;
+    },
+    /** 汇总统计（足迹页与成就共用） */
+    getStats: function () {
+      var visited = this.getVisited();
+      var ids = Object.keys(visited);
+      var spots = 0, finishedCities = 0;
+      ids.forEach(function (id) {
+        var v = visited[id] || {};
+        spots += (v.doneSpots || []).length;
+        if (v.finished) finishedCities++;
+      });
+      return {
+        cities: ids.length,
+        spots: spots,
+        notes: this.getNotes().length,
+        finishedCities: finishedCities,
+        checkinDays: this.getCheckins().length,
+        streak: this.getStreak()
+      };
+    },
 
     /* ---------- 当前进行中的旅程：{ cityId, currentIndex, startedAt } ---------- */
     getTrip: function () { return read('trip', null); },

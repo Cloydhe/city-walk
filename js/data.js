@@ -418,6 +418,25 @@
   /** 便签可选蜡笔色 */
   var NOTE_COLORS = ['#fff3b8', '#ffd6d6', '#d6ecff', '#dcf2d8', '#f0e0ff', '#ffe8cc'];
 
+  /**
+   * 打卡成就
+   * metric 对应 AppStore.getStats() 的字段：
+   *   cities 游览城市数 / spots 打卡景点数 / notes 便签数
+   *   checkinDays 累计打卡天数 / streak 连续打卡天数 / finishedCities 走完全程的城市数
+   */
+  var ACHIEVEMENTS = [
+    { id: 'first-step', title: '初次出发', desc: '完成第一个打卡点', icon: '👣', metric: 'spots', target: 1 },
+    { id: 'spot-10', title: '渐入佳境', desc: '累计打卡 10 个景点', icon: '📸', metric: 'spots', target: 10 },
+    { id: 'spot-30', title: '打卡达人', desc: '累计打卡 30 个景点', icon: '🎯', metric: 'spots', target: 30 },
+    { id: 'city-3', title: '三城记', desc: '点亮 3 座城市', icon: '🏙', metric: 'cities', target: 3 },
+    { id: 'city-6', title: '六城漫游', desc: '点亮 6 座城市', icon: '🧭', metric: 'cities', target: 6 },
+    { id: 'finish-1', title: '有始有终', desc: '走完一座城市的全部路线', icon: '🏁', metric: 'finishedCities', target: 1 },
+    { id: 'finish-4', title: '旅行家', desc: '走完 4 座城市的全部路线', icon: '🏆', metric: 'finishedCities', target: 4 },
+    { id: 'note-5', title: '便签收集者', desc: '在便签墙贴下 5 张便签', icon: '📌', metric: 'notes', target: 5 },
+    { id: 'streak-3', title: '三日不断', desc: '连续 3 天出门打卡', icon: '🔥', metric: 'streak', target: 3 },
+    { id: 'streak-7', title: '一周散步', desc: '连续 7 天出门打卡', icon: '🌟', metric: 'streak', target: 7 }
+  ];
+
   /** 引导页文案 */
   var WELCOME_LINES = [
     '把每一次出发，',
@@ -428,6 +447,7 @@
     QUIZ_STEPS: QUIZ_STEPS,
     CITIES: CITIES,
     NOTE_COLORS: NOTE_COLORS,
+    ACHIEVEMENTS: ACHIEVEMENTS,
     WELCOME_LINES: WELCOME_LINES,
     LLM_PROVIDERS: LLM_PROVIDERS,
     /** 根据 id 取城市 */

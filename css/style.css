@@ -979,6 +979,101 @@ body {
 .route-line { animation: dashFlow 1.6s linear infinite; }
 @keyframes dashFlow { to { stroke-dashoffset: -16; } }
 
+/* ---------- 打卡成就 ---------- */
+
+.achieve-section { margin-top: 34px; }
+
+.achieve-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.achieve-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  background: #fffdf6;
+  border: 2.5px dashed var(--ink-light);
+  border-radius: var(--radius-hand-alt);
+  opacity: 0.85;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.achieve-card.done {
+  border-style: solid;
+  border-color: var(--ink);
+  background: linear-gradient(160deg, #fff7d6, #fffdf6 70%);
+  box-shadow: 3px 3px 0 var(--shadow);
+  opacity: 1;
+}
+
+.achieve-card.done:hover { transform: translateY(-2px) rotate(-0.6deg); }
+
+.achieve-icon {
+  font-size: 1.7rem;
+  line-height: 1;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.achieve-card.done .achieve-icon { filter: none; opacity: 1; }
+
+.achieve-body { flex: 1; min-width: 0; }
+
+.achieve-title { font-family: var(--font-hand); font-size: 1.12rem; }
+
+.achieve-desc { font-size: 0.86rem; color: var(--ink-light); margin: 2px 0 8px; }
+
+.achieve-bar {
+  height: 8px;
+  background: #eee6d4;
+  border: 1.5px solid var(--ink-light);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.achieve-bar span {
+  display: block;
+  height: 100%;
+  background: var(--crayon-orange);
+  transition: width 0.3s ease;
+}
+
+.achieve-card.done .achieve-bar span { background: var(--crayon-green); }
+
+.achieve-progress { font-size: 0.8rem; color: var(--ink-light); margin-top: 5px; }
+
+/* ---------- 足迹海报弹层 ---------- */
+
+.poster-modal {
+  width: 100%;
+  max-width: 560px;
+  background: #fffdf6;
+  border: 3.5px solid var(--ink);
+  border-radius: var(--radius-hand);
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.2);
+  padding: 22px;
+  transform: rotate(-0.6deg);
+  animation: noteIn 0.3s ease;
+}
+
+.poster-modal h3 { font-family: var(--font-hand); font-size: 1.5rem; margin-bottom: 4px; }
+.poster-modal .editor-for { color: var(--ink-light); font-size: 0.95rem; margin-bottom: 14px; }
+
+.poster-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  border: 2.5px dashed var(--ink-light);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--paper);
+}
+
+.poster-img { display: block; width: 100%; height: auto; }
+
+
 /* ================= 设置页 ================= */
 
 .settings-card { max-width: 620px; }
