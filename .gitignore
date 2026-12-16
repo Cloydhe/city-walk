@@ -3,3 +3,7 @@
 
 # 日志文件
 *.log
+
+# 测试依赖与临时产物
+node_modules/
+tests/artifacts/

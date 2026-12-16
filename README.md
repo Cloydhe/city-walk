@@ -37,8 +37,8 @@
 
 - 纯静态前端：HTML5 + CSS3 + 原生 JavaScript（无构建、无依赖框架）
 - 手绘地图：内联 SVG + feTurbulence 滤镜模拟蜡笔笔触
-- 数据存储：localStorage（游览记录 / 便签 / 设置，图片 base64 压缩存储）
-- 字体：Google Fonts 中文手写体（Ma Shan Zheng / Zhi Mang Xing），离线自动回退系统字体
+- 数据存储：IndexedDB（主存储，容量按浏览器配额） + localStorage 兼容降级；旧版 `citywalk_` 前缀数据首次启动自动迁移；支持整份旅程数据导出 / 导入 JSON
+- 字体：Google Fonts 中文手写体（Ma Shan Zheng / Zhi Mang Xing）异步加载，本地手写字体与系统字体双重回退，离线可用
 
 ## 目录结构
 
@@ -48,7 +48,7 @@ city-walk/
 ├── css/style.css     # 蜡笔画风全局样式
 └── js/
     ├── data.js       # 关键词题库 + 12 城市库（含打卡点预设文案，AI 兜底）
-    ├── store.js      # localStorage 封装（设置/游览/便签/旅程）
+    ├── store.js      # 持久化封装（IndexedDB + localStorage 降级 + 旧数据迁移 + 导入导出）
     ├── llm.js        # 大模型调用封装（超时控制 + JSON 容错 + 预设降级）
     ├── map.js        # 全国/城市手绘地图 SVG 渲染
     ├── views.js      # 全部视图渲染与交互（含便签编辑器、拖动）
@@ -88,6 +88,31 @@ npx serve -l 8080
 > 端口冲突时更换端口号即可，如 `python3 -m http.server 8081`。
 > 首次部署体验建议新开浏览器隐私窗口，可从引导页开始完整流程。
 
+## 数据存储与备份
+
+| 项目 | 说明 |
+| --- | --- |
+| 主存储 | IndexedDB（数据库 `citywalk`，对象仓库 `kv`），容量按浏览器配额，远大于 localStorage 的 5MB，便于存放压缩后的 base64 照片 |
+| 兼容降级 | 浏览器不支持 / 禁用 IndexedDB（如部分隐私模式）时自动退回 localStorage，功能完整、容量受限 |
+| 旧数据迁移 | 首次启动自动检测 localStorage 中 `citywalk_` 前缀的旧数据，写入 IndexedDB 后清理旧键，用户无感知；迁移完成标记 `citywalk_migrated` |
+| 读写策略 | 启动时全量读入内存缓存，业务层同步读取；写入先更新缓存再异步落盘，页面操作不卡顿 |
+| 配额异常 | IndexedDB / localStorage 写入失败时通过 `AppStore.onError` 通知界面提示，不中断主流程 |
+| 导出 / 导入 | 设置页「数据管理」可导出整份旅程 JSON（含版本号与导出时间），换设备或清缓存后导入即可恢复；导入前二次确认，导入后自动刷新 |
+
+导出的 JSON 结构：
+
+```json
+{
+  "app": "city-walk",
+  "version": 1,
+  "exportedAt": "2026-12-16T07:00:00.000Z",
+  "data": {
+    "settings": {}, "onboarded": true, "visited": {}, "trip": null,
+    "notes": [], "checkins": []
+  }
+}
+```
+
 ## 页面流程
 
 ```
@@ -101,7 +126,7 @@ npx serve -l 8080
 
 - **路由**：hash 路由（`#/recommend`、`#/spot/:index` 等），无需服务端支持
 - **推荐匹配策略**：区分「硬约束」与「软偏好」——南北方向、地貌风光为硬约束（采用过滤剔除，保证不推荐违背地理事实的城市）；心情、特色、玩法为软偏好（加权计分排序，特色权重最高）。AI 推荐结果同样做硬约束校验，违背时回退本地匹配
-- **图片处理**：上传后经 canvas 压缩至最长边 800px / JPEG 0.75，控制 localStorage 体积
+- **图片处理**：上传后经 canvas 压缩至最长边 800px / JPEG 0.75，控制存储体积
 - **便签拖动**：Pointer Events 实现，位置以百分比存储，窗口缩放不偏移
 - **日期格式**：前端统一 `YYYY-MM-DD HH:mm`
 - **日志**：路由切换、打卡、存储写入、AI 调用等关键节点均输出 `console.log`（前缀 `[CityWalk]`）
@@ -111,11 +136,10 @@ npx serve -l 8080
 ### 已列入待办
 
 - **大模型对话扩展城市库**：通过大模型对话交互，让用户可新增预设城市及各维度（南北/地貌/特色/玩法）的特征关键字，动态扩充推荐词库
-- **数据持久化**：当前数据仅存于浏览器 localStorage，服务停止或浏览器清理后会丢失；后续考虑接入后端数据库（MySQL / IndexedDB）实现跨设备、跨会话的持久存储
+- **后端同步**：当前数据保存在本机浏览器（IndexedDB），可导出 JSON 手动备份；后续考虑接入后端数据库实现跨设备同步
 
 ### 其他方向
 
 - 真实地理位置与城市轮廓数据（接入地图 API）
-- 便签墙导出图片 / 分享
 - 多城市旅程并行与历史旅程归档
-- IndexedDB 替换 localStorage 提升图片容量
+- 便签墙导出整墙图片 / 更多分享模板

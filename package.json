@@ -1,0 +1,18 @@
+{
+  "name": "city-walk",
+  "version": "1.1.0",
+  "private": true,
+  "description": "拾光漫步 · 蜡笔手绘风的城市散步打卡 Web 应用（纯静态前端）",
+  "scripts": {
+    "serve": "python3 -m http.server 8080"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cloydhe/city-walk.git"
+  },
+  "keywords": ["city-walk", "travel", "pwa", "vanilla-js"],
+  "license": "ISC",
+  "devDependencies": {
+    "puppeteer-core": "^24.43.1"
+  }
+}

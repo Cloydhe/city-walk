@@ -44,6 +44,26 @@
   /** 跳转 */
   function go(hash) { location.hash = '#' + hash; }
 
+  /** 触发浏览器下载（Blob + 临时 a 标签） */
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime || 'application/octet-stream' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  /** 文件名时间戳：YYYYMMDD-HHmm */
+  function fileStamp() {
+    var d = new Date();
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return '' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
   /** 渲染到容器并附加进入动画 */
   function mount(el, html) {
     el.innerHTML = html;
@@ -974,8 +994,13 @@
       '</div>' +
       '<div class="danger-zone">' +
       '<h3 style="font-family:var(--font-hand);margin-bottom:10px">数据管理</h3>' +
-      '<p class="form-note" style="margin-bottom:12px">所有数据仅保存在本机浏览器 localStorage，清空后不可恢复。</p>' +
-      '<button class="crayon-btn small ghost" id="btn-clear-all" style="border-color:var(--crayon-red);color:var(--crayon-red)">清空全部数据</button>' +
+      '<p class="form-note" style="margin-bottom:12px">旅程数据保存在本机浏览器（' + (S.mode() === 'idb' ? 'IndexedDB' : 'localStorage 降级模式') + '），不上传服务器；可导出 JSON 备份，换设备后导入恢复。</p>' +
+      '<div class="data-actions">' +
+      '<button class="crayon-btn small cool" id="btn-export-data">⬇ 导出旅程数据</button>' +
+      '<button class="crayon-btn small cool" id="btn-import-data">⬆ 导入备份</button>' +
+      '<input type="file" accept="application/json,.json" id="import-file" class="hidden">' +
+      '</div>' +
+      '<button class="crayon-btn small ghost" id="btn-clear-all" style="border-color:var(--crayon-red);color:var(--crayon-red);margin-top:14px">清空全部数据</button>' +
       '</div>' +
       '</div>');
 
@@ -1029,13 +1054,55 @@
       });
     });
 
+    // 导出整份旅程数据为 JSON 备份
+    el.querySelector('#btn-export-data').addEventListener('click', function () {
+      var payload = S.exportData();
+      var noteCount = (payload.data.notes || []).length;
+      downloadFile('拾光漫步-旅程备份-' + fileStamp() + '.json',
+        JSON.stringify(payload, null, 2), 'application/json');
+      console.log('[CityWalk] 导出旅程数据，城市=' + Object.keys(payload.data.visited || {}).length + ' 便签=' + noteCount);
+      toast('已导出 JSON 备份（' + noteCount + ' 张便签）');
+    });
+
+    // 导入备份：整体覆盖当前数据，导入后刷新应用
+    var importInput = el.querySelector('#import-file');
+    el.querySelector('#btn-import-data').addEventListener('click', function () { importInput.click(); });
+    importInput.addEventListener('change', function () {
+      var file = importInput.files && importInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var payload;
+        try {
+          payload = JSON.parse(reader.result);
+        } catch (e) {
+          toast('❌ 文件不是有效的 JSON', 3000);
+          return;
+        }
+        var noteCount = payload && payload.data && Array.isArray(payload.data.notes) ? payload.data.notes.length : 0;
+        if (!confirm('导入将覆盖当前全部旅程数据（备份含 ' + noteCount + ' 张便签），确定继续吗？')) return;
+        S.importData(payload).then(function (res) {
+          console.log('[CityWalk] 导入备份完成 items=' + res.count);
+          toast('✅ 导入成功，正在刷新…');
+          setTimeout(function () { location.reload(); }, 600);
+        }).catch(function (e) {
+          toast('❌ 导入失败：' + e.message, 3500);
+        });
+      };
+      reader.readAsText(file);
+      importInput.value = '';
+    });
+
     el.querySelector('#btn-clear-all').addEventListener('click', function () {
       if (confirm('确定清空全部游览记录、便签与设置吗？此操作不可恢复。')) {
-        S.clearAll();
-        global.AppState = {};
-        toast('已清空，重新开始吧');
-        go('/welcome');
-        location.reload();
+        S.clearAll().then(function () {
+          global.AppState = {};
+          toast('已清空，重新开始吧');
+          setTimeout(function () {
+            location.hash = '#/welcome';
+            location.reload();
+          }, 300);
+        });
       }
     });
   }

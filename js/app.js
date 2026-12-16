@@ -74,11 +74,23 @@
     });
   }
 
+  /** 存储异常提示节流（配额溢出等可能连续触发） */
+  var lastStoreWarn = 0;
+  function onStoreError(kind, err) {
+    var now = Date.now();
+    if (now - lastStoreWarn < 5000) return;
+    lastStoreWarn = now;
+    console.error('[CityWalk] 存储写入异常，kind=' + kind, err);
+    V.toast('本地存储写入失败，可能是可用空间不足，试试更小的图片', 3500);
+  }
+
   function init() {
     console.log('[CityWalk] 应用启动，时间=' + new Date().toLocaleString('zh-CN'));
     bindGlobalNav();
     window.addEventListener('hashchange', route);
-    route();
+    S.onError(onStoreError);
+    // 初始化存储（IndexedDB 打开 + 旧数据迁移），就绪后再渲染首屏
+    S.init().then(route);
   }
 
   // DOM 就绪后启动
