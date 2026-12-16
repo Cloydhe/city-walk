@@ -4,12 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>拾光漫步 · 城市旅行打卡手账</title>
+  <meta name="description" content="回答五个心情小问题，获得城市推荐与散步路线，逐站打卡写下便签，在手绘足迹地图上复盘旅程。">
+  <!-- PWA：可安装到桌面 / 主屏幕，离线可用 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#f2c14e">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="拾光漫步">
   <!-- 内联 SVG favicon：图钉emoji风格，避免浏览器默认请求 404 -->
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='18' y='25' width='64' height='58' rx='8' fill='%23f2c14e' stroke='%234a4039' stroke-width='6'/%3E%3Ccircle cx='50' cy='38' r='12' fill='%23d94f3d'/%3E%3C/svg%3E">
-  <!-- 中文手写字体：马善政（标题）+ 志莽行书（点缀），离线时回退系统字体 -->
+  <!-- 中文手写字体：马善政（标题）+ 志莽行书（点缀）
+       远程字体异步加载，不阻塞首屏；离线时由 css/fonts.css 的本地字体与系统字体回退 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap"></noscript>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>

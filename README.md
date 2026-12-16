@@ -38,21 +38,27 @@
 - 纯静态前端：HTML5 + CSS3 + 原生 JavaScript（无构建、无依赖框架）
 - 手绘地图：内联 SVG + feTurbulence 滤镜模拟蜡笔笔触
 - 数据存储：IndexedDB（主存储，容量按浏览器配额） + localStorage 兼容降级；旧版 `citywalk_` 前缀数据首次启动自动迁移；支持整份旅程数据导出 / 导入 JSON
-- 字体：Google Fonts 中文手写体（Ma Shan Zheng / Zhi Mang Xing）异步加载，本地手写字体与系统字体双重回退，离线可用
+- PWA：`manifest.webmanifest` + Service Worker 预缓存应用外壳，可安装到桌面 / 主屏幕，断网后仍可完整走完推荐与打卡流程
+- 字体：Google Fonts 中文手写体（Ma Shan Zheng / Zhi Mang Xing）异步加载，`css/fonts.css` 提供本机手写字体与系统字体双重回退，离线可用
 
 ## 目录结构
 
 ```
 city-walk/
-├── index.html        # 页面骨架与脚本入口
-├── css/style.css     # 蜡笔画风全局样式
+├── index.html          # 页面骨架与脚本入口（含 PWA / 字体引用）
+├── manifest.webmanifest# PWA 清单（名称、图标、主题色、启动方式）
+├── service-worker.js   # 离线缓存（应用外壳预缓存 + 导航回退 + 字体运行时缓存）
+├── icons/              # 应用图标（192 / 512 / maskable，由 icon.svg 生成）
+├── css/
+│   ├── style.css       # 蜡笔画风全局样式
+│   └── fonts.css       # 字体本机回退（离线时保持手写气质）
 └── js/
-    ├── data.js       # 关键词题库 + 12 城市库（含打卡点预设文案，AI 兜底）
-    ├── store.js      # 持久化封装（IndexedDB + localStorage 降级 + 旧数据迁移 + 导入导出）
-    ├── llm.js        # 大模型调用封装（超时控制 + JSON 容错 + 预设降级）
-    ├── map.js        # 全国/城市手绘地图 SVG 渲染
-    ├── views.js      # 全部视图渲染与交互（含便签编辑器、拖动）
-    └── app.js        # hash 路由与主控
+    ├── data.js         # 关键词题库 + 12 城市库（含打卡点预设文案，AI 兜底）
+    ├── store.js        # 持久化封装（IndexedDB + localStorage 降级 + 旧数据迁移 + 导入导出）
+    ├── llm.js          # 大模型调用封装（超时控制 + JSON 容错 + 预设降级）
+    ├── map.js          # 全国/城市手绘地图 SVG 渲染
+    ├── views.js        # 全部视图渲染与交互（含便签编辑器、拖动）
+    └── app.js          # hash 路由与主控（存储初始化、Service Worker 注册）
 ```
 
 ## 本地部署
@@ -83,10 +89,17 @@ npx serve -l 8080
 
 ### 方式四：直接打开
 
-双击 `index.html` 即可运行。应用无本地资源跨域请求（脚本均为同目录 `<script>` 引入），`file://` 协议下功能完整可用；仅手写字体需联网加载（离线自动回退系统字体）。
+双击 `index.html` 即可运行。应用无本地资源跨域请求（脚本均为同目录 `<script>` 引入），`file://` 协议下功能完整可用；仅手写字体需联网加载（离线自动回退系统字体）。注意：Service Worker / PWA 安装能力受浏览器安全策略限制，仅在 `http(s)` 下生效，`file://` 打开时自动跳过，其余功能不受影响。
 
 > 端口冲突时更换端口号即可，如 `python3 -m http.server 8081`。
 > 首次部署体验建议新开浏览器隐私窗口，可从引导页开始完整流程。
+
+## PWA 安装与离线
+
+- **安装**：通过 `http(s)` 打开页面后，Chrome / Edge 地址栏会出现安装图标，可安装到桌面或手机主屏幕；安装后以独立窗口运行（`display: standalone`）
+- **离线**：Service Worker 在首次访问时预缓存 HTML / CSS / JS / 图标 / manifest；断网或服务器停止后仍可打开应用，并完整走通「五题 → 推荐 → 逐站打卡 → 足迹」流程（大模型请求失败自动使用内置内容）
+- **缓存更新**：修改 `service-worker.js` 中的 `CACHE_VERSION` 即可让新版本生效并清理旧缓存；导航请求采用网络优先策略，联网时总能拿到最新页面
+- **字体离线**：Google Fonts 采用异步加载，不阻塞首屏；首次在线访问后字体会进入运行时缓存，离线时优先使用 `css/fonts.css` 声明的本机手写字体，最后回退系统字体
 
 ## 数据存储与备份
 
@@ -129,6 +142,8 @@ npx serve -l 8080
 - **图片处理**：上传后经 canvas 压缩至最长边 800px / JPEG 0.75，控制存储体积
 - **便签拖动**：Pointer Events 实现，位置以百分比存储，窗口缩放不偏移
 - **日期格式**：前端统一 `YYYY-MM-DD HH:mm`
+- **字体回退**：`css/fonts.css` 通过 `local()` 声明同名手写体（行楷 / 隶书 / 楷体等），Google Fonts 异步加载失败时仍保留手写气质，最终回退系统字体
+- **离线缓存版本**：`service-worker.js` 的 `CACHE_VERSION` 变更会触发新 SW 安装并清理旧缓存
 - **日志**：路由切换、打卡、存储写入、AI 调用等关键节点均输出 `console.log`（前缀 `[CityWalk]`）
 
 ## 后续优化方向

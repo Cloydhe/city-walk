@@ -1,0 +1,36 @@
+/* ============================================================
+   fonts.css —— 字体的本地化回退
+   Google Fonts 在线字体为异步加载（见 index.html），网络不可用时
+   用本机已安装的中文手写 / 楷体字体顶替，最差回退到系统无衬线字体，
+   保证离线状态下排版仍然可读且保留手写气质。
+   ============================================================ */
+
+/* 标题手写体：优先本机安装的同名字体，其次常见手写/行楷字体 */
+@font-face {
+  font-family: 'Ma Shan Zheng';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Ma Shan Zheng'),
+       local('STXingkai'),
+       local('华文行楷'),
+       local('Xingkai SC'),
+       local('Hannotate SC'),
+       local('Kaiti SC'),
+       local('KaiTi'),
+       local('楷体');
+}
+
+/* 正文字体：优先本机同名字体，其次隶书 / 行楷，保证手写感 */
+@font-face {
+  font-family: 'Zhi Mang Xing';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Zhi Mang Xing'),
+       local('LiSu'),
+       local('隶书'),
+       local('Hannotate SC'),
+       local('KaiTi'),
+       local('楷体');
+}

@@ -84,11 +84,28 @@
     V.toast('本地存储写入失败，可能是可用空间不足，试试更小的图片', 3500);
   }
 
+  /** 注册 Service Worker：仅 http(s) 环境生效，file:// 直接打开时跳过 */
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      console.log('[CityWalk][PWA] 非 http(s) 环境，跳过 Service Worker 注册');
+      return;
+    }
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('service-worker.js').then(function (reg) {
+        console.log('[CityWalk][PWA] Service Worker 注册成功 scope=' + reg.scope);
+      }).catch(function (e) {
+        console.warn('[CityWalk][PWA] Service Worker 注册失败', e);
+      });
+    });
+  }
+
   function init() {
     console.log('[CityWalk] 应用启动，时间=' + new Date().toLocaleString('zh-CN'));
     bindGlobalNav();
     window.addEventListener('hashchange', route);
     S.onError(onStoreError);
+    registerServiceWorker();
     // 初始化存储（IndexedDB 打开 + 旧数据迁移），就绪后再渲染首屏
     S.init().then(route);
   }
