@@ -133,7 +133,7 @@ npx serve -l 8080
 
 - **安装**：通过 `http(s)` 打开页面后，Chrome / Edge 地址栏会出现安装图标，可安装到桌面或手机主屏幕；安装后以独立窗口运行（`display: standalone`）
 - **离线**：Service Worker 在首次访问时预缓存 HTML / CSS / JS / 图标 / manifest；断网或服务器停止后仍可打开应用，并完整走通「五题 → 推荐 → 逐站打卡 → 足迹」流程（大模型请求失败自动使用内置内容）
-- **缓存更新**：修改 `service-worker.js` 中的 `CACHE_VERSION` 即可让新版本生效并清理旧缓存；导航请求采用网络优先策略，联网时总能拿到最新页面
+- **缓存更新**：修改 `service-worker.js` 中的 `CACHE_VERSION` 即可让新版本生效并清理旧缓存；导航与同源静态资源均采用网络优先策略，联网时刷新一次就能拿到最新代码，离线时回退缓存
 - **字体离线**：Google Fonts 采用异步加载，不阻塞首屏；首次在线访问后字体会进入运行时缓存，离线时优先使用 `css/fonts.css` 声明的本机手写字体，最后回退系统字体
 
 ## 打卡成就与足迹海报
@@ -246,3 +246,4 @@ CHROME_PATH=/usr/bin/chromium PORT=8099 npm test
 | 代码拆分 | 全量迁移 ES Modules，`views.js` 拆分为 `js/views/` 下 10 个页面模块，公共工具集中复用 |
 | 冒烟测试 | `tests/smoke.cjs` 覆盖主流程、存储迁移、LLM 超时/JSON 容错/硬约束降级、存储异常降级、PWA 离线与海报导出 |
 | 全国城市库 | 城市库 12 → 83 座，覆盖 34 个省级行政区、332 个真实打卡点；全国地图标签贪心避让与引线；推荐同分打散；冒烟测试扩充到 8 组（城市库完整性、推荐矩阵） |
+| 缓存修复 | `CACHE_VERSION` 升级至 v4，Service Worker 预缓存改用 `cache: reload` 强制拉取最新资源，避免扩城后 `data.js` 命中旧缓存仍显示 12 座城市 |

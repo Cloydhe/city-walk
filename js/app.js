@@ -100,6 +100,15 @@ function registerServiceWorker() {
     console.log('[CityWalk][PWA] 非 http(s) 环境，跳过 Service Worker 注册');
     return;
   }
+  // 新版本 Service Worker 接管后自动刷新一次，避免页面停留在旧缓存（首次安装不触发）
+  var hadController = !!navigator.serviceWorker.controller;
+  var refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || refreshing) return;
+    refreshing = true;
+    console.log('[CityWalk][PWA] Service Worker 已更新，自动刷新页面');
+    window.location.reload();
+  });
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('service-worker.js').then(function (reg) {
       console.log('[CityWalk][PWA] Service Worker 注册成功 scope=' + reg.scope);

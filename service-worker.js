@@ -4,14 +4,14 @@
  * 策略：
  * 1. 安装时预缓存应用外壳（HTML / CSS / JS / 图标 / manifest）
  * 2. 页面导航：网络优先，失败回退缓存中的 index.html（离线可打开）
- * 3. 同源静态资源：缓存优先 + 后台更新（stale-while-revalidate 的变体）
+ * 3. 同源静态资源：网络优先，失败回退缓存（发版后一次刷新即生效，离线仍可用）
  * 4. Google Fonts：运行时缓存（stale-while-revalidate），失败静默，交由本地字体回退
  *
  * 更新版本：修改 CACHE_VERSION 即可让新 SW 安装并清理旧缓存。
  */
 'use strict';
 
-var CACHE_VERSION = 'v3';
+var CACHE_VERSION = 'v4';
 var CORE_CACHE = 'citywalk-core-' + CACHE_VERSION;
 var RUNTIME_CACHE = 'citywalk-runtime-' + CACHE_VERSION;
 
@@ -47,7 +47,13 @@ var CORE_ASSETS = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CORE_CACHE).then(function (cache) {
-      return cache.addAll(CORE_ASSETS);
+      // cache: 'reload' 跳过浏览器 HTTP 缓存，确保发版后预缓存拿到最新的 JS / CSS
+      return Promise.all(CORE_ASSETS.map(function (url) {
+        return fetch(new Request(url, { cache: 'reload' })).then(function (resp) {
+          if (!resp || !resp.ok) throw new Error('precache failed: ' + url);
+          return cache.put(url, resp);
+        });
+      }));
     }).then(function () {
       console.log('[CityWalk][SW] 应用外壳已缓存 ' + CORE_ASSETS.length + ' 项');
       return self.skipWaiting();
@@ -88,22 +94,16 @@ function networkFirstNavigation(request) {
   });
 }
 
-/** 同源静态资源：缓存优先，后台静默更新 */
-function cacheFirst(request) {
-  return caches.match(request).then(function (cached) {
-    if (cached) {
-      fetch(request).then(function (resp) {
-        if (resp && resp.ok) caches.open(CORE_CACHE).then(function (c) { c.put(request, resp.clone()); });
-      }).catch(function () { /* 离线时忽略后台更新失败 */ });
-      return cached;
+/** 同源静态资源：网络优先，失败回退缓存（发版后一次刷新即拿到新代码，离线仍可用） */
+function networkFirstAsset(request) {
+  return fetch(request).then(function (resp) {
+    if (resp && resp.ok) {
+      var copy = resp.clone();
+      caches.open(CORE_CACHE).then(function (c) { c.put(request, copy); });
     }
-    return fetch(request).then(function (resp) {
-      if (resp && resp.ok) {
-        var copy = resp.clone();
-        caches.open(CORE_CACHE).then(function (c) { c.put(request, copy); });
-      }
-      return resp;
-    });
+    return resp;
+  }).catch(function () {
+    return caches.match(request);
   });
 }
 
@@ -134,7 +134,7 @@ self.addEventListener('fetch', function (event) {
   }
 
   if (url.origin === self.location.origin) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(networkFirstAsset(request));
     return;
   }
 
