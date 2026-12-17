@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中国全景 · 拾光漫步（视觉草案）</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='18' y='25' width='64' height='58' rx='8' fill='%23f2c14e' stroke='%234a4039' stroke-width='6'/%3E%3Ccircle cx='50' cy='38' r='12' fill='%23d94f3d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   中国全景 · 视觉草案 v1
+   蜡笔手绘语言的延展：软木纸底、手绘边框、便签卡片、胶带与印章
+   仅用于 demo 审核，不参与正式应用路由与存储
+   ===================================================================== */
+:root {
+  --paper: #f9f3e5;
+  --paper-deep: #f2ead6;
+  --paper-card: #fffdf6;
+  --ink: #4a4039;
+  --ink-light: #7a6f63;
+  --crayon-red: #d94f3d;
+  --crayon-orange: #e8a54b;
+  --crayon-yellow: #f2c14e;
+  --crayon-green: #7fb685;
+  --crayon-blue: #6ba3c7;
+  --crayon-pink: #eba1a1;
+  --cork: #c8a171;
+  --shadow: rgba(74, 64, 57, 0.16);
+  --font-hand: 'Ma Shan Zheng', 'Zhi Mang Xing', 'KaiTi', 'STKaiti', 'PingFang SC', cursive;
+  --font-ui: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --font-label: 'Ma Shan Zheng', 'KaiTi', 'STKaiti', 'PingFang SC', 'Noto Serif CJK SC', serif;
+  --radius-hand: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --radius-hand-alt: 15px 225px 15px 255px / 225px 15px 255px 15px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  background-color: var(--paper);
+  /* 纸张纤维感：细颗粒 + 两处水彩晕染 */
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(200, 161, 113, 0.13), transparent 44%),
+    radial-gradient(circle at 86% 82%, rgba(156, 195, 217, 0.16), transparent 48%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.05'/></svg>");
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font-family: inherit; color: inherit; }
+
+.app { display: flex; flex-direction: column; height: 100%; }
+
+/* ============ 顶部导航 ============ */
+.topbar {
+  flex: 0 0 auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 0 24px;
+  border-bottom: 3px solid var(--ink);
+  background: rgba(249, 243, 229, 0.9);
+  position: relative;
+  z-index: 6;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo-mark {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  background: var(--crayon-yellow);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-hand);
+  font-size: 1.05rem;
+  transform: rotate(-6deg);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.brand-text {
+  font-family: var(--font-hand);
+  font-size: 1.6rem;
+  letter-spacing: 0.06em;
+  color: var(--crayon-red);
+  line-height: 1;
+}
+.demo-chip {
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  padding: 3px 8px;
+  border: 1.5px dashed var(--ink-light);
+  border-radius: 10px 4px 11px 5px;
+  color: var(--ink-light);
+  transform: rotate(-2deg);
+  white-space: nowrap;
+}
+.main-tabs { display: flex; gap: 8px; margin-left: 6px; }
+.tab-btn {
+  border: 2px solid transparent;
+  background: transparent;
+  padding: 5px 12px;
+  font-size: 0.95rem;
+  color: var(--ink-light);
+  border-radius: var(--radius-hand);
+  cursor: default;
+}
+.tab-btn.on {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--crayon-yellow);
+  box-shadow: 2.5px 2.5px 0 var(--shadow);
+}
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.top-note { font-size: 0.78rem; color: var(--ink-light); letter-spacing: 0.04em; }
+.icon-btn {
+  width: 32px; height: 32px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-hand-alt);
+  background: var(--paper-card);
+  cursor: default;
+  font-size: 1rem;
+}
+
+/* ============ 舞台 ============ */
+.stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1720px;
+  margin: 0 auto;
+  padding: 14px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+.head-left { display: flex; align-items: flex-end; gap: 18px; min-width: 0; }
+.title-wrap { position: relative; flex: 0 0 auto; }
+h1 {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 400;
+  font-size: clamp(2.1rem, 2.6vw, 2.75rem);
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.title-scribble {
+  position: absolute;
+  left: 2px;
+  bottom: -7px;
+  width: calc(100% - 4px);
+  height: 12px;
+  overflow: visible;
+}
+.title-scribble path {
+  fill: none;
+  stroke: var(--crayon-red);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.head-copy { padding-bottom: 2px; min-width: 0; }
+.head-copy .lead {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ink-light);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.head-copy .hint {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: #9a8d7f;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.head-right { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
+
+.stat-chips { display: flex; gap: 8px; }
+.stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 11px 4px;
+  background: var(--paper-card);
+  border: 2px solid var(--ink);
+  border-radius: 14px 5px 15px 6px;
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-size: 0.76rem;
+  color: var(--ink-light);
+  white-space: nowrap;
+}
+.stat-chip b {
+  font-family: var(--font-hand);
+  font-size: 1.28rem;
+  line-height: 1;
+  color: var(--ink);
+  font-weight: 400;
+}
+.stat-chip.lit b { color: var(--crayon-red); }
+.stat-chip .lit-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--crayon-red);
+  margin-right: 1px;
+  align-self: center;
+}
+
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 2px solid var(--ink);
+  border-radius: 16px 6px 17px 7px;
+  background: var(--paper-deep);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+.seg-btn {
+  border: 0;
+  background: transparent;
+  padding: 6px 13px;
+  font-size: 0.86rem;
+  color: var(--ink-light);
+  border-radius: 12px 4px 13px 5px;
+  cursor: default;
+  white-space: nowrap;
+}
+.seg-btn.on {
+  background: var(--crayon-green);
+  color: #fff8ec;
+  box-shadow: inset 0 0 0 1.5px rgba(74, 64, 57, 0.35);
+  font-weight: 600;
+}
+.seg-btn[disabled] { opacity: 0.55; }
+
+/* ============ 主画板 ============ */
+.board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 322px;
+  gap: 14px;
+  position: relative;
+}
+
+/* 地图画板：手绘双线边框 + 内衬虚线 */
+.map-panel {
+  position: relative;
+  min-height: 0;
+  background: var(--paper-card);
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-hand);
+  box-shadow: 6px 6px 0 var(--shadow);
+  overflow: hidden;
+}
+.map-panel::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1.5px dashed rgba(122, 111, 99, 0.28);
+  border-radius: 30px 8px 26px 10px / 10px 24px 9px 28px;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 胶带 */
+.tape {
+  position: absolute;
+  z-index: 4;
+  width: 78px;
+  height: 23px;
+  background: rgba(242, 193, 78, 0.46);
+  border-left: 2px dashed rgba(255, 253, 246, 0.55);
+  border-right: 2px dashed rgba(255, 253, 246, 0.55);
+  box-shadow: 0 1px 3px rgba(74, 64, 57, 0.1);
+  pointer-events: none;
+}
+.tape.tl { top: -7px; left: 34px; transform: rotate(-5deg); }
+.tape.tr { top: -7px; right: 40px; transform: rotate(4deg); }
+.tape.bl { bottom: -7px; left: 44px; transform: rotate(3deg); opacity: 0.8; }
+
+.svg-wrap {
+  position: absolute;
+  inset: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#chinaMap {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+/* 地图侧边文案（利用宽屏留白） */
+.margin-note {
+  position: absolute;
+  left: 17px;
+  top: 116px;
+  writing-mode: vertical-rl;
+  font-family: var(--font-hand);
+  font-size: 1.02rem;
+  letter-spacing: 0.34em;
+  color: rgba(122, 111, 99, 0.5);
+  pointer-events: none;
+  z-index: 2;
+}
+.compass {
+  position: absolute;
+  left: 18px;
+  top: 20px;
+  width: 62px;
+  height: 62px;
+  opacity: 0.78;
+  pointer-events: none;
+  z-index: 2;
+  transform: rotate(-4deg);
+}
+
+/* 右栏 */
+.rail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 4px 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(122, 111, 99, 0.4) transparent;
+}
+.rail::-webkit-scrollbar { width: 6px; }
+.rail::-webkit-scrollbar-thumb { background: rgba(122, 111, 99, 0.35); border-radius: 6px; }
+
+.card {
+  position: relative;
+  flex: 0 0 auto;
+  background: var(--paper-card);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-hand-alt);
+  box-shadow: 4px 4px 0 var(--shadow);
+  padding: 14px 15px;
+}
+.card h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-hand);
+  font-weight: 400;
+  font-size: 1.28rem;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.card h3 .pin { font-size: 0.9rem; color: var(--crayon-red); }
+
+/* 城市档案卡 */
+.archive { padding-top: 16px; }
+.archive .tape-strip {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: 92px;
+  height: 21px;
+  margin-left: -46px;
+  background: rgba(235, 161, 161, 0.42);
+  border-left: 2px dashed rgba(255, 253, 246, 0.6);
+  border-right: 2px dashed rgba(255, 253, 246, 0.6);
+  transform: rotate(-2.5deg);
+}
+.archive-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.archive-name {
+  font-family: var(--font-hand);
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.archive-name .en {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #a89b8c;
+  margin-top: 5px;
+}
+.seal {
+  flex: 0 0 auto;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border: 2px solid var(--crayon-red);
+  border-radius: 5px 3px 6px 4px;
+  color: var(--crayon-red);
+  font-family: var(--font-hand);
+  font-size: 1.3rem;
+  transform: rotate(6deg);
+  opacity: 0.9;
+}
+.archive-meta {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-light);
+  letter-spacing: 0.03em;
+}
+.archive-spot {
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 2px dashed rgba(122, 111, 99, 0.35);
+  font-size: 0.8rem;
+  color: var(--ink-light);
+}
+.archive-spot b {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+.archive-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.tag {
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border: 1.5px solid rgba(122, 111, 99, 0.55);
+  border-radius: 10px 3px 11px 4px;
+  color: var(--ink-light);
+  background: rgba(242, 234, 214, 0.55);
+}
+.archive-progress { margin-top: 12px; }
+.progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.74rem;
+  color: var(--ink-light);
+  margin-bottom: 5px;
+}
+.progress-row b { font-size: 0.82rem; color: var(--ink); }
+.bar {
+  height: 11px;
+  border: 2px solid var(--ink);
+  border-radius: 7px 3px 8px 3px;
+  background: var(--paper-deep);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(-45deg, var(--crayon-red) 0 5px, #e7745f 5px 10px);
+  transition: width 0.35s ease;
+}
+.bar.pending i { width: 0; }
+.archive-btn {
+  margin-top: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  font-family: var(--font-hand);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: var(--crayon-yellow);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-hand);
+  box-shadow: 3px 3px 0 var(--shadow);
+  cursor: pointer;
+}
+.archive-btn:hover { transform: translate(-1px, -1px) rotate(-0.6deg); box-shadow: 4px 4px 0 var(--shadow); }
+.archive-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
+
+/* 已点亮状态徽标 */
+.lit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  color: var(--crayon-red);
+  border: 1.5px dashed var(--crayon-red);
+  border-radius: 9px 3px 10px 4px;
+  transform: rotate(-2deg);
+}
+.lit-badge.off { color: var(--ink-light); border-color: rgba(122, 111, 99, 0.5); }
+
+/* 图例 */
+.legend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.legend-list li { display: flex; align-items: center; gap: 9px; font-size: 0.79rem; color: var(--ink-light); }
+.lg-dot {
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: #c8b7a0;
+  box-shadow: 0 0 0 2px var(--paper-card), 0 0 0 3px rgba(122, 111, 99, 0.4);
+}
+.lg-dot.lit { background: var(--crayon-red); box-shadow: 0 0 0 2px var(--paper-card), 0 0 0 3px rgba(217, 79, 61, 0.45); }
+.lg-line {
+  width: 20px;
+  height: 0;
+  border-top: 1.5px dotted var(--ink-light);
+  flex: 0 0 auto;
+  margin-left: -1px;
+}
+.lg-label { font-family: var(--font-label); font-size: 0.94rem; color: var(--ink); margin-left: -2px; }
+.filter-btn {
+  margin-top: 12px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  background: var(--paper-deep);
+  border: 2px solid var(--ink);
+  border-radius: 12px 4px 13px 5px;
+  font-size: 0.78rem;
+  color: var(--ink-light);
+  cursor: pointer;
+}
+.filter-btn .cb {
+  width: 15px; height: 15px;
+  border: 2px solid var(--ink-light);
+  border-radius: 4px 2px 5px 2px;
+  display: grid; place-items: center;
+  font-size: 0.7rem;
+  color: transparent;
+  background: var(--paper-card);
+}
+.filter-btn[aria-pressed="true"] { color: var(--ink); background: rgba(127, 182, 133, 0.22); }
+.filter-btn[aria-pressed="true"] .cb { color: #fff8ec; background: var(--crayon-green); border-color: var(--ink); }
+.filter-btn:focus-visible { outline: 2px dashed var(--crayon-red); outline-offset: 2px; }
+
+/* 设计说明 */
+.notes-card h3 { font-size: 1.16rem; margin-bottom: 8px; }
+.notes-card ul { margin: 0; padding-left: 16px; }
+.notes-card li { font-size: 0.74rem; line-height: 1.55; color: var(--ink-light); margin-bottom: 3px; }
+.notes-card li b { color: var(--ink); font-weight: 600; }
+.notes-card .foot { margin: 9px 0 0; font-size: 0.68rem; color: #a89b8c; }
+
+/* ============ 悬浮便签 ============ */
+.map-tip {
+  position: absolute;
+  z-index: 30;
+  min-width: 196px;
+  max-width: 262px;
+  padding: 11px 13px 10px;
+  background: var(--paper-card);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-hand-alt);
+  box-shadow: 5px 6px 0 rgba(74, 64, 57, 0.18);
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 4px)) scale(0.95) rotate(-1.2deg);
+  transform-origin: 50% 100%;
+  transition: opacity 0.13s ease, transform 0.13s ease;
+  pointer-events: none;
+}
+.map-tip.show {
+  opacity: 1;
+  transform: translate(-50%, calc(-100% - 4px)) scale(1) rotate(-1.2deg);
+}
+.map-tip.below {
+  transform: translate(-50%, 18px) scale(0.95) rotate(1deg);
+  transform-origin: 50% 0;
+}
+.map-tip.below.show { transform: translate(-50%, 18px) scale(1) rotate(1deg); }
+.tt-head { display: flex; align-items: baseline; gap: 7px; }
+.tt-head strong {
+  font-family: var(--font-hand);
+  font-size: 1.55rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.tt-prov { font-size: 0.67rem; color: var(--ink-light); letter-spacing: 0.08em; }
+.tt-lit {
+  margin-left: auto;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--crayon-red);
+  box-shadow: 0 0 0 2.5px rgba(217, 79, 61, 0.18);
+}
+.tt-spot {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1.5px dashed rgba(122, 111, 99, 0.35);
+  font-size: 0.8rem;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+.tt-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tt-tags span {
+  font-size: 0.65rem;
+  color: var(--ink-light);
+  border: 1px solid rgba(122, 111, 99, 0.45);
+  border-radius: 8px 3px 9px 3px;
+  padding: 1px 6px;
+}
+.tt-state { margin-top: 6px; font-size: 0.66rem; color: var(--crayon-red); letter-spacing: 0.04em; }
+.tt-state.off { color: var(--ink-light); }
+
+/* ============ SVG 地图 ============ */
+#chinaMap text { pointer-events: none; user-select: none; }
+.map-city-label {
+  font-family: var(--font-label);
+  font-size: 19.5px;
+  fill: var(--ink);
+  paint-order: stroke fill;
+  stroke: rgba(255, 253, 246, 0.92);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  letter-spacing: 0.4px;
+}
+.map-city-label.major {
+  font-size: 23px;
+  font-weight: 600;
+  fill: #3f342c;
+  stroke-width: 4.6px;
+}
+.map-city-label.lit { fill: #c9432f; font-weight: 600; }
+.map-city-label.major.lit { fill: #c9432f; }
+
+.city { cursor: pointer; }
+.city .hit { fill: transparent; }
+.city .halo {
+  fill: rgba(217, 79, 61, 0.14);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.city .dot {
+  fill: #cdbda6;
+  stroke: #fffdf6;
+  stroke-width: 2;
+  transition: fill 0.14s ease;
+}
+.city.major .dot { fill: #b3a18a; }
+.city.visited .dot { fill: var(--crayon-red); stroke-width: 2.4; }
+.city .ring {
+  fill: none;
+  stroke: var(--crayon-red);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3.2;
+  opacity: 0.75;
+  animation: pulseRing 2.8s ease-out infinite;
+}
+.city:hover .halo,
+.city:focus-visible .halo,
+.city.active .halo { opacity: 1; }
+.city:hover .label,
+.city:focus-visible .label { fill: var(--crayon-red); }
+.city:focus { outline: none; }
+.city.active .label { text-decoration: underline; text-decoration-thickness: 1.4px; text-underline-offset: 3px; }
+.city .leader {
+  fill: none;
+  stroke: #9b8b78;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-dasharray: 1 3.4;
+  opacity: 0.62;
+}
+@keyframes pulseRing {
+  0% { opacity: 0.75; transform: scale(0.72); transform-origin: center; transform-box: fill-box; }
+  70% { opacity: 0; transform: scale(1.55); transform-origin: center; transform-box: fill-box; }
+  100% { opacity: 0; transform: scale(1.55); transform-origin: center; transform-box: fill-box; }
+}
+.city-label-in { opacity: 0; animation: labelIn 0.4s ease-out forwards; }
+@keyframes labelIn { to { opacity: 1; } }
+
+/* 只看已点亮：其余城市淡出 */
+body.only-visited .city:not(.visited) { opacity: 0.13; pointer-events: none; }
+body.only-visited .city.visited .halo { opacity: 0.85; }
+.city, .map-city-label { transition: opacity 0.25s ease; }
+
+/* 窄屏兜底：允许滚动，右栏落到地图下方 */
+@media (max-width: 1180px) {
+  body { overflow: auto; }
+  .app { height: auto; min-height: 100%; }
+  .stage { padding: 14px 16px 20px; }
+  .board { grid-template-columns: 1fr; }
+  .rail { overflow: visible; }
+  .map-panel { min-height: 440px; }
+  .head-copy .lead { white-space: normal; }
+}
+@media (max-width: 820px) {
+  .main-tabs, .top-note { display: none; }
+  .page-head { flex-direction: column; align-items: flex-start; }
+  .head-right { justify-content: flex-start; }
+  .head-copy .hint { display: none; }
+  .margin-note { display: none; }
+}
+@media (max-height: 760px) {
+  .stage { padding-top: 10px; gap: 9px; }
+  h1 { font-size: 2.1rem; }
+  .head-copy .hint { display: none; }
+  .card { padding: 11px 13px; }
+  .archive-name { font-size: 1.72rem; }
+  .seal { width: 34px; height: 34px; font-size: 1.1rem; }
+  .archive-btn { margin-top: 9px; padding: 5px 8px; }
+  .notes-card li { font-size: 0.71rem; }
+  .rail { gap: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-mark">✎</span>
+      <span class="brand-text">拾光漫步</span>
+      <span class="demo-chip">DEMO · 视觉草案</span>
+    </div>
+    <nav class="main-tabs" aria-label="主导航">
+      <button class="tab-btn" type="button">城市推荐</button>
+      <button class="tab-btn" type="button">便签墙</button>
+      <button class="tab-btn" type="button">足迹</button>
+    </nav>
+    <div class="top-right">
+      <span class="top-note">独立预览 · 不影响现有足迹地图</span>
+      <button class="icon-btn" type="button" title="设置" aria-label="设置">⚙</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="page-head">
+      <div class="head-left">
+        <div class="title-wrap">
+          <h1>中国全景</h1>
+          <svg class="title-scribble" viewBox="0 0 220 12" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M3 8 C 42 2, 76 11, 112 6 S 182 2, 217 7"/>
+          </svg>
+        </div>
+        <div class="head-copy">
+          <p class="lead">83 座城市 · 332 个打卡点，一张手绘足迹铺满山河</p>
+          <p class="hint">悬浮城市查看档案 · 点击可在右栏固定 · 标签自动避让并带引线</p>
+        </div>
+      </div>
+      <div class="head-right">
+        <div class="stat-chips" aria-label="数据概览">
+          <span class="stat-chip"><b id="statCity">83</b> 座城市</span>
+          <span class="stat-chip"><b id="statSpot">332</b> 个打卡点</span>
+          <span class="stat-chip lit"><span class="lit-dot"></span><b id="statLit">11</b> 城已点亮</span>
+        </div>
+        <div class="seg" role="group" aria-label="地图视图切换">
+          <button class="seg-btn on" type="button" aria-pressed="true">🗺 中国全景</button>
+          <button class="seg-btn" type="button" disabled title="demo 仅展示全景">🏙 城市路线</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="board">
+      <div class="map-panel" id="mapPanel">
+        <span class="tape tl"></span>
+        <span class="tape tr"></span>
+        <span class="tape bl"></span>
+        <svg class="compass" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="21" fill="none" stroke="#7a6f63" stroke-width="1.6" stroke-dasharray="3 3"/>
+          <path d="M32 8 L37 31 L32 27 L27 31 Z" fill="#d94f3d" stroke="#4a4039" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M32 56 L27 33 L32 37 L37 33 Z" fill="#fffdf6" stroke="#7a6f63" stroke-width="1.1" stroke-linejoin="round"/>
+          <text x="32" y="6" text-anchor="middle" font-size="7.5" fill="#7a6f63" font-family="sans-serif">N</text>
+        </svg>
+        <span class="margin-note">山河为卷 · 步履成诗</span>
+        <div class="svg-wrap">
+          <svg id="chinaMap" viewBox="0 0 800 652" role="group" aria-labelledby="mapTitle" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+        <div class="map-tip" id="mapTip" role="status" aria-live="polite"></div>
+      </div>
+
+      <aside class="rail" aria-label="城市档案与图例">
+        <div class="card archive" id="archiveCard">
+          <span class="tape-strip"></span>
+          <div id="archiveBody"></div>
+        </div>
+
+        <div class="card">
+          <h3><span class="pin">✎</span>图例</h3>
+          <ul class="legend-list">
+            <li><span class="lg-dot lit"></span>已点亮城市（演示 11 城）</li>
+            <li><span class="lg-dot"></span>待探索城市</li>
+            <li><span class="lg-line"></span><span class="lg-label">城市名</span>标签自动避让 · 引线指向点位</li>
+          </ul>
+          <button class="filter-btn" id="onlyVisited" type="button" aria-pressed="false">
+            <span class="cb">✓</span>仅看已点亮
+          </button>
+        </div>
+
+        <div class="card notes-card">
+          <h3>本版调整</h3>
+          <ul>
+            <li><b>字号放大</b>：常规 19.5 / 重点 23，桌面端约 17–25px</li>
+            <li><b>自动避让</b>：83 城标签按密度排布，密集区引线外置</li>
+            <li><b>一屏适配</b>：1366×768 起，地图主体无需滚动</li>
+            <li><b>可读性</b>：纸色描边 + 红色已点亮，标签不压点</li>
+          </ul>
+          <p class="foot">示意地图 · 城市坐标为演示近似值 · 不替换现有足迹地图</p>
+        </div>
+      </aside>
+    </section>
+  </main>
+</div>
+
+<script>
+/**
+ * demo/china-map/index.html
+ * 独立视觉草案：83 个代表性城市点位 + 手绘中国轮廓 + 标签自动避让
+ * 数据与坐标仅用于排版演示，不写入 localStorage，也不接入正式路由。
+ */
+(function () {
+  'use strict';
+
+  var W = 800;
+  var H = 652;
+
+  /* 经纬度 → 画布坐标（沿用现有 map.js 的近似映射） */
+  function proj(lon, lat) {
+    return {
+      x: (lon - 73) / 62 * W,
+      y: (53.5 - lat) / 35.5 * 640
+    };
+  }
+
+  /* 83 座代表性城市：n 名称 / p 省份 / lon,lat 近似坐标 / spot 代表点位 / tg 标签 / m 重点城市 / v 已点亮 */
+  var CITY_RAW = [
+    { n: '北京', p: '北京', lon: 116.41, lat: 39.90, spot: '故宫 · 什刹海', tg: ['古都', '胡同'], m: 1, v: 1 },
+    { n: '天津', p: '天津', lon: 117.20, lat: 39.13, spot: '五大道 · 意风区', tg: ['洋楼', '相声'], m: 1 },
+    { n: '石家庄', p: '河北', lon: 114.51, lat: 38.04, spot: '正定古城', tg: ['古城', '烟火'], m: 1 },
+    { n: '承德', p: '河北', lon: 117.96, lat: 40.95, spot: '避暑山庄', tg: ['皇家', '山林'] },
+    { n: '太原', p: '山西', lon: 112.55, lat: 37.87, spot: '晋祠 · 柳巷', tg: ['古建', '面食'], m: 1 },
+    { n: '大同', p: '山西', lon: 113.30, lat: 40.08, spot: '云冈石窟', tg: ['石窟', '北魏'] },
+    { n: '平遥', p: '山西', lon: 112.18, lat: 37.19, spot: '古城墙 · 票号', tg: ['古城', '晋商'] },
+    { n: '呼和浩特', p: '内蒙古', lon: 111.75, lat: 40.84, spot: '大召寺 · 塞上老街', tg: ['草原', '召庙'], m: 1 },
+    { n: '鄂尔多斯', p: '内蒙古', lon: 109.78, lat: 39.61, spot: '响沙湾', tg: ['沙漠', '草原'] },
+    { n: '呼伦贝尔', p: '内蒙古', lon: 119.77, lat: 49.22, spot: '草原 · 额尔古纳', tg: ['草原', '林海'] },
+    { n: '沈阳', p: '辽宁', lon: 123.43, lat: 41.80, spot: '故宫 · 中街', tg: ['清宫', '工业'], m: 1 },
+    { n: '大连', p: '辽宁', lon: 121.62, lat: 38.91, spot: '星海广场 · 滨海路', tg: ['海滨', '广场'] },
+    { n: '长春', p: '吉林', lon: 125.32, lat: 43.82, spot: '伪满皇宫', tg: ['电影', '冰雪'], m: 1 },
+    { n: '哈尔滨', p: '黑龙江', lon: 126.53, lat: 45.80, spot: '中央大街 · 索菲亚', tg: ['冰雪', '俄式'], m: 1, v: 1 },
+    { n: '齐齐哈尔', p: '黑龙江', lon: 123.92, lat: 47.35, spot: '扎龙湿地', tg: ['湿地', '鹤乡'] },
+    { n: '漠河', p: '黑龙江', lon: 122.20, lat: 52.98, spot: '北极村', tg: ['极北', '星空'] },
+
+    { n: '上海', p: '上海', lon: 121.47, lat: 31.23, spot: '外滩 · 武康路', tg: ['摩登', '梧桐'], m: 1, v: 1 },
+    { n: '南京', p: '江苏', lon: 118.78, lat: 32.06, spot: '中山陵 · 老门东', tg: ['六朝', '城墙'], m: 1 },
+    { n: '苏州', p: '江苏', lon: 120.62, lat: 31.32, spot: '平江路 · 拙政园', tg: ['园林', '水巷'] },
+    { n: '无锡', p: '江苏', lon: 120.31, lat: 31.49, spot: '鼋头渚', tg: ['太湖', '樱花'] },
+    { n: '扬州', p: '江苏', lon: 119.42, lat: 32.39, spot: '瘦西湖 · 东关街', tg: ['园林', '早茶'] },
+    { n: '徐州', p: '江苏', lon: 117.18, lat: 34.26, spot: '云龙湖 · 汉文化', tg: ['汉风', '山水'] },
+    { n: '连云港', p: '江苏', lon: 119.16, lat: 34.60, spot: '花果山', tg: ['山海', '西游'] },
+    { n: '杭州', p: '浙江', lon: 120.15, lat: 30.27, spot: '西湖 · 灵隐', tg: ['江南', '茶山'], m: 1, v: 1 },
+    { n: '宁波', p: '浙江', lon: 121.55, lat: 29.87, spot: '天一阁 · 老外滩', tg: ['港城', '藏书'] },
+    { n: '温州', p: '浙江', lon: 120.70, lat: 28.00, spot: '雁荡山 · 楠溪江', tg: ['山水', '瓯越'] },
+    { n: '绍兴', p: '浙江', lon: 120.58, lat: 30.05, spot: '鲁迅故里 · 东湖', tg: ['水乡', '黄酒'] },
+    { n: '嘉兴', p: '浙江', lon: 120.75, lat: 30.75, spot: '乌镇 · 南湖', tg: ['古镇', '水乡'] },
+    { n: '舟山', p: '浙江', lon: 122.21, lat: 29.99, spot: '普陀山 · 东极岛', tg: ['海岛', '渔港'] },
+    { n: '合肥', p: '安徽', lon: 117.28, lat: 31.86, spot: '包公园 · 三河', tg: ['科教', '徽韵'], m: 1 },
+    { n: '黄山', p: '安徽', lon: 118.17, lat: 29.71, spot: '黄山 · 宏村', tg: ['徽派', '云海'] },
+    { n: '福州', p: '福建', lon: 119.30, lat: 26.08, spot: '三坊七巷 · 鼓山', tg: ['榕城', '坊巷'], m: 1 },
+    { n: '厦门', p: '福建', lon: 118.09, lat: 24.48, spot: '鼓浪屿 · 沙坡尾', tg: ['海岛', '文艺'], v: 1 },
+    { n: '泉州', p: '福建', lon: 118.59, lat: 24.91, spot: '西街 · 开元寺', tg: ['海丝', '闽南'] },
+    { n: '南昌', p: '江西', lon: 115.89, lat: 28.68, spot: '滕王阁 · 万寿宫', tg: ['赣江', '楼阁'], m: 1 },
+    { n: '景德镇', p: '江西', lon: 117.18, lat: 29.27, spot: '陶溪川 · 古窑', tg: ['瓷都', '手作'] },
+    { n: '赣州', p: '江西', lon: 114.94, lat: 25.83, spot: '宋城 · 郁孤台', tg: ['客家', '宋城'] },
+    { n: '济南', p: '山东', lon: 117.00, lat: 36.65, spot: '趵突泉 · 大明湖', tg: ['泉城', '湖山'], m: 1 },
+    { n: '青岛', p: '山东', lon: 120.38, lat: 36.07, spot: '栈桥 · 八大关', tg: ['红瓦', '海风'], v: 1 },
+    { n: '烟台', p: '山东', lon: 121.39, lat: 37.54, spot: '蓬莱阁 · 养马岛', tg: ['仙境', '海岸'] },
+    { n: '威海', p: '山东', lon: 122.12, lat: 37.51, spot: '半月湾 · 刘公岛', tg: ['海湾', '慢城'] },
+    { n: '郑州', p: '河南', lon: 113.62, lat: 34.75, spot: '二七塔 · 嵩山', tg: ['中原', '商都'], m: 1 },
+    { n: '洛阳', p: '河南', lon: 112.45, lat: 34.62, spot: '龙门石窟 · 洛邑', tg: ['牡丹', '石窟'], m: 1 },
+    { n: '开封', p: '河南', lon: 114.31, lat: 34.80, spot: '清明上河园', tg: ['宋韵', '夜市'] },
+    { n: '武汉', p: '湖北', lon: 114.30, lat: 30.59, spot: '黄鹤楼 · 东湖', tg: ['江城', '樱花'], m: 1 },
+    { n: '宜昌', p: '湖北', lon: 111.29, lat: 30.69, spot: '三峡 · 清江', tg: ['三峡', '水电'] },
+    { n: '襄阳', p: '湖北', lon: 112.14, lat: 32.04, spot: '古城墙 · 唐城', tg: ['古城', '三国'] },
+    { n: '长沙', p: '湖南', lon: 112.94, lat: 28.23, spot: '橘子洲 · 岳麓山', tg: ['湘江', '烟火'], m: 1, v: 1 },
+    { n: '张家界', p: '湖南', lon: 110.48, lat: 29.13, spot: '武陵源 · 天门山', tg: ['峰林', '云海'] },
+    { n: '湘西', p: '湖南', lon: 109.74, lat: 28.31, spot: '凤凰古城', tg: ['苗寨', '边城'] },
+    { n: '广州', p: '广东', lon: 113.26, lat: 23.13, spot: '早茶 · 珠江', tg: ['花城', '骑楼'], m: 1 },
+    { n: '深圳', p: '广东', lon: 114.06, lat: 22.55, spot: '湾区 · 华侨城', tg: ['湾区', '设计'], m: 1 },
+    { n: '珠海', p: '广东', lon: 113.58, lat: 22.27, spot: '情侣路 · 海岛', tg: ['海岸', '浪漫'] },
+    { n: '汕头', p: '广东', lon: 116.68, lat: 23.35, spot: '小公园 · 南澳岛', tg: ['潮汕', '海岛'] },
+    { n: '湛江', p: '广东', lon: 110.36, lat: 21.27, spot: '金沙湾 · 硇洲岛', tg: ['军港', '海鲜'] },
+    { n: '南宁', p: '广西', lon: 108.37, lat: 22.82, spot: '青秀山 · 三街两巷', tg: ['绿城', '壮乡'], m: 1 },
+    { n: '桂林', p: '广西', lon: 110.29, lat: 25.27, spot: '漓江 · 阳朔', tg: ['山水', '竹筏'] },
+    { n: '海口', p: '海南', lon: 110.20, lat: 20.04, spot: '骑楼老街', tg: ['椰城', '南洋'], m: 1 },
+    { n: '三亚', p: '海南', lon: 109.51, lat: 18.70, spot: '天涯海角 · 亚龙湾', tg: ['热带', '海岛'] },
+    { n: '成都', p: '四川', lon: 104.07, lat: 30.67, spot: '宽窄巷子 · 熊猫基地', tg: ['巴适', '烟火'], m: 1, v: 1 },
+    { n: '乐山', p: '四川', lon: 103.77, lat: 29.55, spot: '乐山大佛 · 峨眉山', tg: ['大佛', '山岳'] },
+    { n: '九寨沟', p: '四川', lon: 103.92, lat: 33.26, spot: '九寨沟景区', tg: ['彩池', '藏寨'] },
+    { n: '稻城', p: '四川', lon: 100.30, lat: 29.04, spot: '亚丁村', tg: ['雪山', '秘境'] },
+    { n: '重庆', p: '重庆', lon: 106.55, lat: 29.56, spot: '洪崖洞 · 磁器口', tg: ['山城', '夜景'], m: 1, v: 1 },
+    { n: '贵阳', p: '贵州', lon: 106.63, lat: 26.65, spot: '甲秀楼 · 青岩', tg: ['山地', '爽爽'], m: 1 },
+    { n: '遵义', p: '贵州', lon: 106.93, lat: 27.73, spot: '遵义会议旧址', tg: ['红色', '酱香'] },
+    { n: '昆明', p: '云南', lon: 102.83, lat: 24.88, spot: '滇池 · 翠湖', tg: ['春城', '花市'], m: 1 },
+    { n: '大理', p: '云南', lon: 100.23, lat: 25.60, spot: '洱海 · 古城', tg: ['风花', '雪月'], v: 1 },
+    { n: '丽江', p: '云南', lon: 100.23, lat: 26.86, spot: '玉龙雪山 · 古城', tg: ['雪山', '纳西'] },
+    { n: '香格里拉', p: '云南', lon: 99.71, lat: 27.83, spot: '普达措', tg: ['高原', '藏地'] },
+    { n: '西双版纳', p: '云南', lon: 100.80, lat: 22.01, spot: '告庄 · 雨林', tg: ['热带', '傣乡'] },
+    { n: '拉萨', p: '西藏', lon: 91.11, lat: 29.65, spot: '布达拉宫 · 八廓街', tg: ['高原', '信仰'], m: 1 },
+    { n: '林芝', p: '西藏', lon: 94.36, lat: 29.65, spot: '雅鲁藏布', tg: ['峡谷', '桃花'] },
+    { n: '西安', p: '陕西', lon: 108.95, lat: 34.27, spot: '城墙 · 大唐不夜城', tg: ['盛唐', '碳水'], m: 1, v: 1 },
+    { n: '延安', p: '陕西', lon: 109.49, lat: 36.60, spot: '宝塔山 · 窑洞', tg: ['红色', '黄土'] },
+    { n: '兰州', p: '甘肃', lon: 103.83, lat: 36.06, spot: '中山桥 · 黄河', tg: ['黄河', '牛肉面'], m: 1 },
+    { n: '敦煌', p: '甘肃', lon: 94.66, lat: 40.14, spot: '莫高窟 · 鸣沙山', tg: ['丝路', '飞天'] },
+    { n: '西宁', p: '青海', lon: 101.78, lat: 36.62, spot: '塔尔寺 · 青海湖', tg: ['高原', '湖海'], m: 1 },
+    { n: '银川', p: '宁夏', lon: 106.23, lat: 38.49, spot: '西夏陵 · 镇北堡', tg: ['西夏', '戈壁'], m: 1 },
+    { n: '乌鲁木齐', p: '新疆', lon: 87.62, lat: 43.83, spot: '大巴扎 · 天山', tg: ['天山', '歌舞'], m: 1 },
+    { n: '喀什', p: '新疆', lon: 75.99, lat: 39.47, spot: '古城 · 香妃园', tg: ['西域', '巴扎'] },
+    { n: '伊宁', p: '新疆', lon: 81.32, lat: 43.92, spot: '六星街 · 赛里木湖', tg: ['花城', '蓝湖'] },
+    { n: '吐鲁番', p: '新疆', lon: 89.19, lat: 42.95, spot: '葡萄沟 · 火焰山', tg: ['火洲', '葡萄'] }
+  ];
+
+  var REGION = {
+    '北京': '华北', '天津': '华北', '河北': '华北', '山西': '华北', '内蒙古': '华北',
+    '辽宁': '东北', '吉林': '东北', '黑龙江': '东北',
+    '上海': '华东', '江苏': '华东', '浙江': '华东', '安徽': '华东', '福建': '华东', '江西': '华东', '山东': '华东',
+    '河南': '华中', '湖北': '华中', '湖南': '华中',
+    '广东': '华南', '广西': '华南', '海南': '华南',
+    '重庆': '西南', '四川': '西南', '贵州': '西南', '云南': '西南', '西藏': '西南',
+    '陕西': '西北', '甘肃': '西北', '青海': '西北', '宁夏': '西北', '新疆': '西北'
+  };
+
+  var EN = {
+    '北京': 'BEIJING', '天津': 'TIANJIN', '石家庄': 'SHIJIAZHUANG', '承德': 'CHENGDE',
+    '太原': 'TAIYUAN', '大同': 'DATONG', '平遥': 'PINGYAO', '呼和浩特': 'HOHHOT',
+    '鄂尔多斯': 'ORDOS', '呼伦贝尔': 'HULUNBUIR', '沈阳': 'SHENYANG', '大连': 'DALIAN',
+    '长春': 'CHANGCHUN', '哈尔滨': 'HARBIN', '齐齐哈尔': 'QIQIHAR', '漠河': 'MOHE',
+    '上海': 'SHANGHAI', '南京': 'NANJING', '苏州': 'SUZHOU', '无锡': 'WUXI',
+    '扬州': 'YANGZHOU', '徐州': 'XUZHOU', '连云港': 'LIANYUNGANG', '杭州': 'HANGZHOU',
+    '宁波': 'NINGBO', '温州': 'WENZHOU', '绍兴': 'SHAOXING', '嘉兴': 'JIAXING',
+    '舟山': 'ZHOUSHAN', '合肥': 'HEFEI', '黄山': 'HUANGSHAN', '福州': 'FUZHOU',
+    '厦门': 'XIAMEN', '泉州': 'QUANZHOU', '南昌': 'NANCHANG', '景德镇': 'JINGDEZHEN',
+    '赣州': 'GANZHOU', '济南': 'JINAN', '青岛': 'QINGDAO', '烟台': 'YANTAI',
+    '威海': 'WEIHAI', '郑州': 'ZHENGZHOU', '洛阳': 'LUOYANG', '开封': 'KAIFENG',
+    '武汉': 'WUHAN', '宜昌': 'YICHANG', '襄阳': 'XIANGYANG', '长沙': 'CHANGSHA',
+    '张家界': 'ZHANGJIAJIE', '湘西': 'XIANGXI', '广州': 'GUANGZHOU', '深圳': 'SHENZHEN',
+    '珠海': 'ZHUHAI', '汕头': 'SHANTOU', '湛江': 'ZHANJIANG', '南宁': 'NANNING',
+    '桂林': 'GUILIN', '海口': 'HAIKOU', '三亚': 'SANYA', '成都': 'CHENGDU',
+    '乐山': 'LESHAN', '九寨沟': 'JIUZHAIGOU', '稻城': 'DAOCHEONG', '重庆': 'CHONGQING',
+    '贵阳': 'GUIYANG', '遵义': 'ZUNYI', '昆明': 'KUNMING', '大理': 'DALI',
+    '丽江': 'LIJIANG', '香格里拉': 'SHANGRI-LA', '西双版纳': 'XISHUANGBANNA', '拉萨': 'LHASA',
+    '林芝': 'NYINGCHI', '西安': "XI'AN", '延安': 'YANAN', '兰州': 'LANZHOU',
+    '敦煌': 'DUNHUANG', '西宁': 'XINING', '银川': 'YINCHUAN', '乌鲁木齐': 'URUMQI',
+    '喀什': 'KASHGAR', '伊宁': 'YINING', '吐鲁番': 'TURPAN'
+  };
+
+  var CITIES = CITY_RAW.map(function (c, i) {
+    var pt = proj(c.lon, c.lat);
+    return {
+      id: 'c' + i,
+      name: c.n,
+      prov: c.p,
+      region: REGION[c.p] || '',
+      en: EN[c.n] || '',
+      spot: c.spot,
+      tags: c.tg,
+      major: !!c.m,
+      visited: !!c.v,
+      x: Math.round(pt.x * 10) / 10,
+      y: Math.round(pt.y * 10) / 10
+    };
+  });
+
+  var byName = {};
+  CITIES.forEach(function (c) { byName[c.name] = c; });
+
+  /* ---------- 手绘地图素材（沿用现有 map.js 的轮廓） ---------- */
+  var CHINA_PATH =
+    'M 77 405 ' +
+    'C 55 385 35 350 25 315 C 15 290 5 275 10 255 ' +
+    'C 14 235 20 210 32 190 C 45 165 65 150 95 138 ' +
+    'C 125 122 160 100 194 84 C 222 102 248 132 284 152 ' +
+    'C 322 174 380 196 428 200 C 472 200 512 178 536 148 ' +
+    'C 552 124 560 96 570 74 C 585 52 610 14 630 4 ' +
+    'C 660 0 685 20 700 45 C 720 65 760 80 790 96 ' +
+    'C 796 112 775 135 758 158 C 746 178 740 195 726 212 ' +
+    'C 712 226 690 238 668 246 C 655 250 648 256 640 264 ' +
+    'C 628 258 610 252 596 256 C 584 260 576 264 582 272 ' +
+    'C 588 282 600 286 614 282 C 628 278 640 282 642 292 ' +
+    'C 644 302 632 310 622 320 C 614 332 606 338 604 348 ' +
+    'C 606 366 620 385 626 400 C 630 414 624 420 618 428 ' +
+    'C 610 446 606 458 598 478 C 590 498 585 510 580 522 ' +
+    'C 570 538 552 550 528 560 C 510 568 494 584 482 596 ' +
+    'C 472 604 460 596 454 582 C 446 572 436 568 422 571 ' +
+    'C 400 577 372 581 350 577 C 330 572 322 552 318 533 ' +
+    'C 312 512 298 482 274 463 C 248 450 205 442 165 432 ' +
+    'C 130 424 100 416 77 405 Z';
+  var HAINAN_PATH = 'M 462 608 C 470 600 485 600 492 610 C 498 620 490 632 476 632 C 464 632 456 620 462 608 Z';
+  var TAIWAN_PATH = 'M 612 514 C 620 508 628 514 626 530 C 624 546 616 552 610 544 C 605 536 606 522 612 514 Z';
+
+  var DEFS =
+    '<defs>' +
+    '<filter id="crayon" x="-6%" y="-6%" width="112%" height="112%">' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" result="n"/>' +
+    '<feDisplacementMap in="SourceGraphic" in2="n" scale="4.6"/>' +
+    '</filter>' +
+    '<filter id="crayonSoft" x="-8%" y="-8%" width="116%" height="116%">' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="2" result="n"/>' +
+    '<feDisplacementMap in="SourceGraphic" in2="n" scale="3"/>' +
+    '</filter>' +
+    '<radialGradient id="seaWash" cx="72%" cy="72%" r="52%">' +
+    '<stop offset="0%" stop-color="#a9cfe0" stop-opacity="0.34"/>' +
+    '<stop offset="55%" stop-color="#bcdbe8" stop-opacity="0.14"/>' +
+    '<stop offset="100%" stop-color="#bcdbe8" stop-opacity="0"/>' +
+    '</radialGradient>' +
+    '<radialGradient id="landWash" cx="42%" cy="46%" r="62%">' +
+    '<stop offset="0%" stop-color="#f7edcf" stop-opacity="0.7"/>' +
+    '<stop offset="100%" stop-color="#f7edcf" stop-opacity="0"/>' +
+    '</radialGradient>' +
+    '</defs>';
+
+  /* ---------- 标签排版 ---------- */
+  var LABEL_FONT_NORMAL = 19.5;
+  var LABEL_FONT_MAJOR = 23;
+  var PAD = 1.6;
+
+  function textWidth(text, fs) {
+    var w = 0;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (/[\u4e00-\u9fa5]/.test(ch)) w += fs;
+      else if (ch === '·') w += fs * 0.45;
+      else w += fs * 0.55;
+    }
+    return w;
+  }
+
+  function rectOf(cx, cy, anchor, w, fs) {
+    var h = fs * 1.12;
+    var x = anchor === 'start' ? cx : (anchor === 'end' ? cx - w : cx - w / 2);
+    return { x: x, y: cy - h / 2, w: w, h: h };
+  }
+
+  function overlap(a, b) {
+    var x = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    var y = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    return x * y;
+  }
+
+  function rectDist(r, px, py) {
+    var dx = Math.max(r.x - px, 0, px - (r.x + r.w));
+    var dy = Math.max(r.y - py, 0, py - (r.y + r.h));
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  var RADII = [0, 12, 24, 38, 54, 72, 92, 114];
+  var DIRS = [];
+  (function () {
+    for (var i = 0; i < 16; i++) {
+      var a = i * Math.PI / 8;
+      DIRS.push({ ux: Math.cos(a), uy: Math.sin(a) });
+    }
+  })();
+
+  /* 按局部密度排序：先安排拥挤区域，让标签向外自然散开 */
+  function localDensity(c) {
+    var n = 0;
+    for (var i = 0; i < CITIES.length; i++) {
+      var o = CITIES[i];
+      if (o === c) continue;
+      var dx = o.x - c.x, dy = o.y - c.y;
+      if (dx * dx + dy * dy < 70 * 70) n++;
+    }
+    return n;
+  }
+
+  function layoutLabels() {
+    var placed = [];
+    var order = CITIES.slice().sort(function (a, b) {
+      var sa = localDensity(a) * 2 + (a.major ? 16 : 0) + (a.visited ? 12 : 0);
+      var sb = localDensity(b) * 2 + (b.major ? 16 : 0) + (b.visited ? 12 : 0);
+      if (sb !== sa) return sb - sa;
+      return a.name.localeCompare(b.name, 'zh');
+    });
+
+    var dotRects = CITIES.map(function (c) {
+      return { x: c.x - 7, y: c.y - 7, w: 14, h: 14 };
+    });
+
+    var stats = { overlap: 0 };
+
+    order.forEach(function (c) {
+      var fs = c.major ? LABEL_FONT_MAJOR : LABEL_FONT_NORMAL;
+      var w = textWidth(c.name, fs);
+      var best = null;
+
+      for (var ri = 0; ri < RADII.length; ri++) {
+        for (var di = 0; di < DIRS.length; di++) {
+          var d = DIRS[di];
+          var r = RADII[ri];
+          var off = r === 0 ? 9 : r;
+          var cx = c.x + d.ux * off;
+          var cy = c.y + d.uy * off;
+          // 垂直方向多让出一点空间，避免压住圆点
+          if (Math.abs(d.uy) > Math.abs(d.ux)) cy += d.uy * (fs * 0.42);
+          if (Math.abs(d.ux) > Math.abs(d.uy)) cx += d.ux * 2;
+
+          var anchor = d.ux > 0.32 ? 'start' : (d.ux < -0.32 ? 'end' : 'middle');
+          var rect = rectOf(cx, cy, anchor, w, fs);
+          var padded = { x: rect.x - PAD, y: rect.y - PAD, w: rect.w + PAD * 2, h: rect.h + PAD * 2 };
+
+          var score = 0;
+          // 出界几乎不可接受
+          if (padded.x < 3 || padded.x + padded.w > W - 3 || padded.y < 6 || padded.y + padded.h > H - 4) {
+            score += 1e7;
+          }
+          // 标签互相压盖
+          for (var pi = 0; pi < placed.length; pi++) {
+            var ov = overlap(padded, placed[pi]);
+            if (ov > 0) score += 1e6 + ov * 12;
+          }
+          // 不压住任何城市圆点
+          for (var ki = 0; ki < dotRects.length; ki++) {
+            var od = overlap(padded, dotRects[ki]);
+            if (od > 0) score += 2e5 + od * 30;
+          }
+          // 引线越短越好
+          var dist = rectDist(rect, c.x, c.y);
+          score += dist * 1.35;
+          // 轻微方向偏好：优先右侧、其次上下
+          if (d.ux > 0.9) score += 0;
+          else if (Math.abs(d.uy) > 0.9) score += 3;
+          else score += 1.5;
+          score += r * 0.12;
+
+          if (!best || score < best.score) {
+            best = { score: score, cx: cx, cy: cy, anchor: anchor, rect: rect, r: r };
+          }
+        }
+      }
+
+      c.lx = best.cx;
+      c.ly = best.cy;
+      c.anchor = best.anchor;
+      c.lfs = fs;
+      c.lw = w;
+      c.lrect = best.rect;
+      placed.push(best.rect);
+
+      // 统计仍然无法避让的标签（用于自检，不在界面展示）
+      for (var pj = 0; pj < placed.length - 1; pj++) {
+        if (overlap(best.rect, placed[pj]) > 0) stats.overlap++;
+      }
+    });
+
+    return stats;
+  }
+
+  function leaderFor(c) {
+    var r = c.lrect;
+    var cx = r.x + r.w / 2;
+    var cy = r.y + r.h / 2;
+    var dx = cx - c.x;
+    var dy = cy - c.y;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 10) return '';
+    // 标签覆盖点位时不画引线
+    if (c.x > r.x && c.x < r.x + r.w && c.y > r.y && c.y < r.y + r.h) return '';
+
+    var ux = dx / len, uy = dy / len;
+    var sx = c.x + ux * 7.5;
+    var sy = c.y + uy * 7.5;
+    var tx = Math.abs(ux) < 1e-6 ? 1e6 : Math.abs((r.w / 2) / ux);
+    var ty = Math.abs(uy) < 1e-6 ? 1e6 : Math.abs((r.h / 2) / uy);
+    var t = Math.min(tx, ty);
+    var ex = cx - ux * t;
+    var ey = cy - uy * t;
+    var d = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    if (d < 4) return '';
+    return '<line class="leader" x1="' + sx.toFixed(1) + '" y1="' + sy.toFixed(1) +
+      '" x2="' + ex.toFixed(1) + '" y2="' + ey.toFixed(1) + '"/>';
+  }
+
+  /* ---------- 渲染 ---------- */
+  function buildMap() {
+    var stats = layoutLabels();
+    var leaders = '';
+    var nodes = '';
+    var litCount = 0;
+
+    CITIES.forEach(function (c, idx) {
+      if (c.visited) litCount++;
+      leaders += leaderFor(c);
+      var cls = 'city' + (c.major ? ' major' : '') + (c.visited ? ' visited' : '');
+      var r = c.visited ? 6.4 : (c.major ? 4.4 : 3.7);
+      var ring = c.visited
+        ? '<circle class="ring" cx="' + c.x + '" cy="' + c.y + '" r="10.5"/>'
+        : '';
+      var labelCls = 'map-city-label' + (c.major ? ' major' : '') + (c.visited ? ' lit' : '');
+      var textY = (c.ly + c.lfs * 0.35).toFixed(1);
+      var aria = c.name + '，' + c.prov + '，' + (c.visited ? '已点亮' : '待探索') + '，4 个打卡点';
+
+      nodes +=
+        '<g class="' + cls + '" data-name="' + c.name + '" tabindex="0" role="button" aria-label="' + aria + '">' +
+        '<circle class="hit" cx="' + c.x + '" cy="' + c.y + '" r="14"/>' +
+        '<circle class="halo" cx="' + (c.lrect.x + c.lrect.w / 2) + '" cy="' + (c.lrect.y + c.lrect.h / 2) +
+        '" r="' + (c.lw / 2 + 9) + '"/>' +
+        ring +
+        '<circle class="dot" cx="' + c.x + '" cy="' + c.y + '" r="' + r + '"/>' +
+        '<text class="' + labelCls + '" x="' + c.lx.toFixed(1) + '" y="' + textY +
+        '" text-anchor="' + c.anchor + '">' + c.name + '</text>' +
+        '</g>';
+    });
+
+    var svg =
+      DEFS +
+      '<title id="mapTitle">中国全景地图，83 座城市与 332 个打卡点</title>' +
+      // 海面水彩 + 陆地暖色晕染
+      '<rect x="0" y="0" width="800" height="652" fill="url(#seaWash)"/>' +
+      '<rect x="40" y="30" width="700" height="600" fill="url(#landWash)"/>' +
+      // 海面波浪
+      '<path d="M 632 560 Q 662 550 692 560 T 752 558" fill="none" stroke="#9cc3d9" stroke-width="3.2" stroke-linecap="round" opacity="0.8" filter="url(#crayonSoft)"/>' +
+      '<path d="M 650 584 Q 678 575 706 584 T 760 582" fill="none" stroke="#9cc3d9" stroke-width="2.6" stroke-linecap="round" opacity="0.65" filter="url(#crayonSoft)"/>' +
+      '<path d="M 596 606 Q 620 599 644 606" fill="none" stroke="#9cc3d9" stroke-width="2.2" stroke-linecap="round" opacity="0.55" filter="url(#crayonSoft)"/>' +
+      // 国土轮廓：先粗描一层，再叠主线条，模拟蜡笔的双重笔触
+      '<path d="' + CHINA_PATH + '" fill="#f2e7c9" stroke="#8b7963" stroke-width="7" stroke-linejoin="round" opacity="0.3" filter="url(#crayon)"/>' +
+      '<path d="' + CHINA_PATH + '" fill="#f2e7c9" stroke="#5d4f3e" stroke-width="3.6" stroke-linejoin="round" filter="url(#crayon)"/>' +
+      '<path d="' + HAINAN_PATH + '" fill="#f2e7c9" stroke="#5d4f3e" stroke-width="2.8" filter="url(#crayonSoft)"/>' +
+      '<path d="' + TAIWAN_PATH + '" fill="#f2e7c9" stroke="#5d4f3e" stroke-width="2.8" filter="url(#crayonSoft)"/>' +
+      // 长江 / 黄河（淡蓝手绘线）
+      '<path d="M 236 366 C 280 380, 340 420, 408 445 C 418 442, 425 438, 432 431 C 450 421, 475 414, 494 410 C 508 408, 520 410, 533 413 C 542 418, 549 424, 555 429 C 566 422, 578 402, 591 386 C 604 388, 616 394, 626 401" fill="none" stroke="#8fb6c9" stroke-width="2.3" stroke-linecap="round" opacity="0.55"/>' +
+      '<path d="M 292 334 C 330 330, 360 320, 397 314 C 410 306, 420 288, 428 270 C 445 248, 462 236, 480 232 C 490 230, 495 229, 500 230 C 500 250, 505 265, 510 281 C 512 300, 508 322, 508 340 C 515 340, 520 338, 524 337 C 540 325, 555 312, 568 304 C 577 296, 586 288, 593 283" fill="none" stroke="#8fb6c9" stroke-width="2.1" stroke-linecap="round" opacity="0.5"/>' +
+      // 青藏高原山脉
+      '<path d="M 176 382 l 15 -23 l 15 23 M 206 386 l 18 -27 l 18 27 M 240 372 l 13 -20 l 13 20" fill="none" stroke="#b9a888" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.75" filter="url(#crayonSoft)"/>' +
+      '<path d="M 260 340 l 11 -17 l 11 17" fill="none" stroke="#c4b393" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6" filter="url(#crayonSoft)"/>' +
+      // 天山
+      '<path d="M 150 214 l 13 -19 l 13 19 M 178 218 l 11 -16 l 11 16" fill="none" stroke="#b9a888" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" filter="url(#crayonSoft)"/>' +
+      // 西北沙丘
+      '<path d="M 190 270 q 12 -6 24 0 M 204 280 q 12 -6 24 0 M 174 284 q 10 -5 20 0" fill="none" stroke="#c9b998" stroke-width="2" stroke-linecap="round" opacity="0.6" filter="url(#crayonSoft)"/>' +
+      // 东北林海
+      '<path d="M 634 150 l 7 -13 l 7 13 Z M 650 158 l 6 -11 l 6 11 Z M 620 164 l 6 -11 l 6 11 Z" fill="none" stroke="#a8b493" stroke-width="2" stroke-linejoin="round" opacity="0.65" filter="url(#crayonSoft)"/>' +
+      // 云朵
+      '<path d="M 128 148 q 11 -14 24 -3 q 13 -12 25 2" fill="none" stroke="#c3d3db" stroke-width="2.6" stroke-linecap="round" opacity="0.75" filter="url(#crayonSoft)"/>' +
+      '<path d="M 520 116 q 10 -12 21 -2 q 11 -10 21 2" fill="none" stroke="#c3d3db" stroke-width="2.2" stroke-linecap="round" opacity="0.6" filter="url(#crayonSoft)"/>' +
+      // 引线与城市
+      '<g class="leaders">' + leaders + '</g>' +
+      '<g class="cities">' + nodes + '</g>';
+
+    document.getElementById('chinaMap').innerHTML = svg;
+
+    // 数字与自检
+    document.getElementById('statCity').textContent = CITIES.length;
+    document.getElementById('statSpot').textContent = CITIES.length * 4;
+    document.getElementById('statLit').textContent = litCount;
+    if (window.console && console.info) {
+      console.info('[china-map demo] cities=' + CITIES.length +
+        ', label overlaps=' + stats.overlap +
+        ', viewBox=800x652');
+    }
+    return { stats: stats, lit: litCount };
+  }
+
+  /* ---------- 交互 ---------- */
+  var panel = document.getElementById('mapPanel');
+  var tip = document.getElementById('mapTip');
+  var svgEl = document.getElementById('chinaMap');
+  var archiveBody = document.getElementById('archiveBody');
+  var selectedName = '北京';
+  var tipVisible = false;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m];
+    });
+  }
+
+  function archiveHTML(c) {
+    var done = c.visited ? 3 : 0;
+    var pct = c.visited ? 75 : 0;
+    return '' +
+      '<div class="archive-top">' +
+      '<div class="archive-name">' + esc(c.name) + '<span class="en">' + esc(c.en) + '</span></div>' +
+      '<div class="seal" aria-hidden="true">' + esc(c.name.charAt(0)) + '</div>' +
+      '</div>' +
+      '<p class="archive-meta">' + esc(c.region) + ' · ' + esc(c.prov) + '　' +
+      (c.visited ? '<span class="lit-badge">✦ 已点亮</span>' : '<span class="lit-badge off">待出发</span>') +
+      '</p>' +
+      '<div class="archive-spot">代表点位<b>' + esc(c.spot) + '</b></div>' +
+      '<div class="archive-tags">' + c.tags.map(function (t) { return '<span class="tag">#' + esc(t) + '</span>'; }).join('') +
+      '<span class="tag">4 个打卡点</span></div>' +
+      '<div class="archive-progress">' +
+      '<div class="progress-row"><span>城市打卡进度</span><b>' + done + ' / 4 站</b></div>' +
+      '<div class="bar' + (c.visited ? '' : ' pending') + '"><i style="width:' + pct + '%"></i></div>' +
+      '</div>' +
+      '<button class="archive-btn" type="button" data-city="' + esc(c.name) + '">' +
+      (c.visited ? '查看城市路线 →' : '标记想去 ☆') +
+      '</button>';
+  }
+
+  function renderArchive(c, preview) {
+    archiveBody.innerHTML = archiveHTML(c);
+    archiveBody.parentNode.style.opacity = preview ? '0.96' : '1';
+    var btn = archiveBody.querySelector('.archive-btn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        toast(preview ? '悬浮预览：' + c.name : '视觉草案：正式版将在此跳转城市路线');
+      });
+    }
+  }
+
+  function tipHTML(c) {
+    return '' +
+      '<div class="tt-head"><strong>' + esc(c.name) + '</strong>' +
+      '<span class="tt-prov">' + esc(c.prov) + '</span>' +
+      (c.visited ? '<span class="tt-lit" title="已点亮"></span>' : '') +
+      '</div>' +
+      '<div class="tt-spot">' + esc(c.spot) + '</div>' +
+      '<div class="tt-tags">' + c.tags.map(function (t) { return '<span>#' + esc(t) + '</span>'; }).join('') +
+      '<span>4 个打卡点</span></div>' +
+      '<div class="tt-state' + (c.visited ? '' : ' off') + '">' +
+      (c.visited ? '已点亮 · 已打卡 3 / 4 站' : '待出发 · 点击固定到右栏') + '</div>';
+  }
+
+  function placeTip(clientX, clientY) {
+    var pr = panel.getBoundingClientRect();
+    var x = clientX - pr.left;
+    var y = clientY - pr.top;
+    tip.classList.remove('below');
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    var tw = tip.offsetWidth;
+    var th = tip.offsetHeight;
+    var minX = tw / 2 + 12;
+    var maxX = pr.width - tw / 2 - 12;
+    x = Math.max(minX, Math.min(maxX, x));
+    var below = (y - th - 16) < 10;
+    if (below) {
+      tip.classList.add('below');
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+    } else {
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+    }
+  }
+
+  function showTip(c, ev) {
+    tip.innerHTML = tipHTML(c);
+    tip.classList.add('show');
+    tipVisible = true;
+    if (ev && ev.clientX) {
+      placeTip(ev.clientX, ev.clientY);
+    } else {
+      var pr = panel.getBoundingClientRect();
+      var ctm = svgEl.getScreenCTM();
+      if (ctm) {
+        var pt = svgEl.createSVGPoint();
+        pt.x = c.x;
+        pt.y = c.y;
+        var sp = pt.matrixTransform(ctm);
+        placeTip(sp.x, sp.y - 6);
+      } else {
+        placeTip(pr.left + pr.width / 2, pr.top + pr.height / 2);
+      }
+    }
+  }
+
+  function hideTip() {
+    tip.classList.remove('show');
+    tipVisible = false;
+  }
+
+  function selectCity(c) {
+    selectedName = c.name;
+    var all = svgEl.querySelectorAll('.city');
+    for (var i = 0; i < all.length; i++) {
+      all[i].classList.toggle('active', all[i].getAttribute('data-name') === c.name);
+    }
+    renderArchive(c, false);
+  }
+
+  function toast(msg) {
+    var old = document.querySelector('.demo-toast');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.className = 'demo-toast';
+    d.textContent = msg;
+    d.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%) rotate(-.6deg);' +
+      'background:#4a4039;color:#fff8ec;font-size:.8rem;padding:8px 16px;border-radius:14px 5px 15px 6px;' +
+      'z-index:99;box-shadow:4px 4px 0 rgba(74,64,57,.2);opacity:0;transition:opacity .18s ease;';
+    document.body.appendChild(d);
+    requestAnimationFrame(function () { d.style.opacity = '1'; });
+    setTimeout(function () {
+      d.style.opacity = '0';
+      setTimeout(function () { d.remove(); }, 250);
+    }, 1600);
+  }
+
+  function bindCities() {
+    var all = svgEl.querySelectorAll('.city');
+    Array.prototype.forEach.call(all, function (g) {
+      var c = byName[g.getAttribute('data-name')];
+      if (!c) return;
+
+      g.addEventListener('mouseenter', function (ev) {
+        showTip(c, ev);
+        renderArchive(c, true);
+      });
+      g.addEventListener('mousemove', function (ev) {
+        if (tipVisible) placeTip(ev.clientX, ev.clientY);
+      });
+      g.addEventListener('mouseleave', function () {
+        hideTip();
+        renderArchive(byName[selectedName], false);
+      });
+      g.addEventListener('focus', function () {
+        showTip(c, null);
+        renderArchive(c, true);
+      });
+      g.addEventListener('blur', function () {
+        hideTip();
+        renderArchive(byName[selectedName], false);
+      });
+      g.addEventListener('click', function () {
+        selectCity(c);
+        showTip(c, null);
+      });
+      g.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          selectCity(c);
+          showTip(c, null);
+        }
+      });
+    });
+  }
+
+  function bindFilter() {
+    var btn = document.getElementById('onlyVisited');
+    btn.addEventListener('click', function () {
+      var on = btn.getAttribute('aria-pressed') !== 'true';
+      btn.setAttribute('aria-pressed', String(on));
+      document.body.classList.toggle('only-visited', on);
+      if (on) toast('仅显示已点亮的 11 座城市');
+    });
+  }
+
+  /* ---------- 启动 ---------- */
+  buildMap();
+  renderArchive(byName[selectedName], false);
+  bindCities();
+  bindFilter();
+  var litFirst = svgEl.querySelector('.city.visited');
+  if (litFirst) litFirst.classList.add('active');
+})();
+</script>
+</body>
+</html>
