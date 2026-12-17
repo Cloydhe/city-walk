@@ -379,15 +379,33 @@ test('分享：足迹海报生成 1000x1400 PNG', async (browser) => {
   const achievementCount = await page.$$eval('.achieve-card', (els) => els.length);
   assert(achievementCount === 10, '应展示 10 枚成就，实际 ' + achievementCount);
 
-  // 全国大盘：所有城市都应有可点击点位，且绝大多数城市能放下不重叠的文字标签
+  // 中国全景入口：按钮文案、无障碍描述与切换后的状态
+  const toggleEntry = await page.$eval('#btn-toggle-map', (el) => ({
+    text: el.textContent.trim(),
+    label: el.getAttribute('aria-label'),
+    title: el.getAttribute('title')
+  }));
+  assert(toggleEntry.text.indexOf('中国全景') !== -1, '入口按钮应显示「中国全景」，实际 ' + toggleEntry.text);
+  assert((toggleEntry.label || '').indexOf('中国全景') !== -1, '入口按钮 aria-label 应包含「中国全景」');
+  assert((toggleEntry.title || '').indexOf('中国全景') !== -1, '入口按钮 title 应包含「中国全景」');
+
+  // 中国全景：所有城市都应有可点击点位，且绝大多数城市能放下不重叠的文字标签
   await page.click('#btn-toggle-map');
   await page.waitForSelector('.china-map');
+  const toggleBack = await page.$eval('#btn-toggle-map', (el) => ({
+    text: el.textContent.trim(),
+    label: el.getAttribute('aria-label')
+  }));
+  assert(toggleBack.text.indexOf('看城市路线') !== -1, '切换后按钮应变为「看城市路线」');
+  assert((toggleBack.label || '').indexOf('城市路线') !== -1, '切换后 aria-label 应同步更新');
+  const mapCaption = await page.$eval('.map-caption', (el) => el.textContent);
+  assert(mapCaption.indexOf('中国全景') !== -1, '地图说明应使用「中国全景」，实际 ' + mapCaption);
   const mapInfo = await page.evaluate(() => ({
     cities: window.AppData.CITIES.length,
     dots: document.querySelectorAll('.map-city').length,
     labels: document.querySelectorAll('.map-city-label').length
   }));
-  assert(mapInfo.dots === mapInfo.cities, '全国地图应渲染全部城市点位，实际 ' + mapInfo.dots + '/' + mapInfo.cities);
+  assert(mapInfo.dots === mapInfo.cities, '中国全景应渲染全部城市点位，实际 ' + mapInfo.dots + '/' + mapInfo.cities);
   assert(mapInfo.labels >= Math.ceil(mapInfo.cities * 0.85),
     '至少 85% 城市应显示文字标签，实际 ' + mapInfo.labels + '/' + mapInfo.cities);
 

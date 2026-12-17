@@ -271,7 +271,7 @@ function renderFootprint(el) {
     return;
   }
 
-  // 视图模式：city=城市地图 / china=全国大盘；默认城市取指定或最近游览
+  // 视图模式：city=城市地图 / china=中国全景；默认城市取指定或最近游览
   var st = AppState;
   var mode = st.footMode || 'city';
   var currentCityId = st.footCity && visited[st.footCity] ? st.footCity : visitedIds[visitedIds.length - 1];
@@ -290,8 +290,8 @@ function renderFootprint(el) {
   var mapHtml;
   if (mode === 'china') {
     mapHtml = M.renderChinaMap(D.CITIES, visitedIds);
-    caption = '全国游览大盘 · 红点为已打卡城市（点击可查看详情）';
-    posterCaption = '全国游览大盘 · 已点亮 ' + visitedIds.length + ' 座城市';
+    caption = '中国全景 · 红点为已打卡城市（点击可查看详情）';
+    posterCaption = '中国全景 · 已点亮 ' + visitedIds.length + ' 座城市';
   } else {
     var city = D.getCity(currentCityId);
     mapHtml = M.renderCityMap(city, { doneSpots: visited[currentCityId].doneSpots });
@@ -299,6 +299,10 @@ function renderFootprint(el) {
     caption = esc(city.name) + ' · 打卡 ' + v.doneSpots.length + '/' + city.spots.length + ' 站 · ' + fmtTime(v.visitedAt).slice(0, 10);
     posterCaption = city.name + ' · 打卡 ' + v.doneSpots.length + '/' + city.spots.length + ' 站';
   }
+
+  // 地图切换按钮：文案与无障碍描述随当前视图切换
+  var toggleText = mode === 'china' ? '🏙 看城市路线' : '🗺 中国全景';
+  var toggleLabel = mode === 'china' ? '切换到城市路线地图' : '切换到中国全景地图';
 
   mount(el, '' +
     '<h2 class="view-title">足迹</h2>' +
@@ -313,7 +317,7 @@ function renderFootprint(el) {
     '<div class="city-switcher">' + switcher + '</div>' +
     '<span class="spacer"></span>' +
     '<button class="crayon-btn small cool" id="btn-poster">🖼 生成海报</button>' +
-    '<button class="crayon-btn small ' + (mode === 'china' ? 'fresh' : 'cool') + '" id="btn-toggle-map">' + (mode === 'china' ? '🏙 看城市路线' : '🗺 全国大盘') + '</button>' +
+    '<button class="crayon-btn small ' + (mode === 'china' ? 'fresh' : 'cool') + '" id="btn-toggle-map" aria-label="' + toggleLabel + '" title="' + toggleLabel + '">' + toggleText + '</button>' +
     '</div>' +
     '<div class="map-frame">' + mapHtml + '<p class="map-caption">' + caption + '</p></div>' +
     renderAchievements(stats));
@@ -355,7 +359,7 @@ function renderFootprint(el) {
     renderFootprint(el);
   });
 
-  // 全国大盘点击已游览城市 → 切到该城市路线
+  // 中国全景中点击已游览城市 → 切到该城市路线
   if (mode === 'china') {
     el.querySelectorAll('.map-city.visited').forEach(function (g) {
       g.addEventListener('click', function () {
