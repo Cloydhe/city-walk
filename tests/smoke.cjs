@@ -10,6 +10,7 @@
  * 5. PWA：manifest、Service Worker 预缓存、离线重新加载并完成推荐流程
  * 6. 分享：足迹海报生成（1000x1400 PNG）、全国地图城市点位与标签排版
  * 7. 城市库：全国省级行政区覆盖、字段完整性、点位间距与推荐矩阵
+ * 8. 推荐提交流程：五题提交必出城市、无 JS 报错/网络失败、旧 v3 缓存自动清理
  *
  * 运行：npm test
  * 依赖：Node 18+、Python 3（静态服务器）、本机 Chrome / Chromium
@@ -517,6 +518,97 @@ test('推荐：15 种硬约束组合均满足地理条件且结果分散', async
   assert(distinct >= 7, '15 种硬约束组合应推荐出至少 7 座不同城市，实际 ' + distinct);
   assert(result.cost < 1500, '15 次本地推荐耗时应低于 1.5s，实际 ' + Math.round(result.cost) + 'ms');
   assert(errors.length === 0, '推荐矩阵不应有 JS 报错：' + errors.join(' | '));
+  await context.close();
+});
+
+/* ================= 推荐提交流程与缓存 ================= */
+
+test('推荐流程与缓存：五题提交必出城市，旧 v3 缓存被清理', async (browser) => {
+  const { context, page, errors } = await freshPage(browser);
+  const badResponses = [];
+  page.on('response', (r) => { if (r.status() >= 400) badResponses.push(r.status() + ' ' + r.url()); });
+  page.on('requestfailed', (r) => badResponses.push('FAILED ' + r.url()));
+
+  // 先在同源静态资源页（尚未注册 SW）预置一份 v3 遗留缓存，模拟旧版本残留
+  const boot = await context.newPage();
+  await boot.goto(BASE + 'manifest.webmanifest', { waitUntil: 'domcontentloaded' });
+  await boot.evaluate(async () => {
+    const c = await caches.open('citywalk-core-v3');
+    await c.put('/js/data.js', new Response('window.__OLD_CACHE__ = true;', {
+      headers: { 'Content-Type': 'application/javascript' }
+    }));
+  });
+  await boot.close();
+
+  // 完整走一遍：欢迎 → 开始 → 五题 → 提交 → 推荐结果
+  await page.goto(BASE + '#/welcome', { waitUntil: 'networkidle2' });
+  await page.waitForSelector('#btn-start');
+  await page.click('#btn-start');
+  await page.waitForSelector('#btn-quiz');
+  await page.click('#btn-quiz');
+  await page.waitForSelector('.quiz-question');
+  for (let i = 0; i < 5; i++) {
+    const opts = await page.$$('.keyword-sticker');
+    await opts[i % opts.length].click();
+    await page.click('#btn-next');
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  await page.waitForSelector('.result-city-name', { timeout: 15000 });
+  const result = await page.evaluate(() => ({
+    hash: location.hash,
+    city: (document.querySelector('.result-city-name') || {}).textContent || '',
+    spots: document.querySelectorAll('.spot-row').length,
+    cities: window.AppData.CITIES.length,
+    oldCacheLoaded: window.__OLD_CACHE__ === true
+  }));
+  assert(result.hash.indexOf('/recommend/result') !== -1, '提交后应跳转推荐结果页，实际 ' + result.hash);
+  assert(result.city.trim().length > 0, '提交五题后必须出现推荐城市');
+  assert(result.spots >= 3, '推荐结果应展示打卡点列表，实际 ' + result.spots);
+  assert(result.cities === 83, '当前应加载 83 城城市库，实际 ' + result.cities);
+  assert(result.oldCacheLoaded === false, '不应加载旧缓存中的 data.js');
+  assert(errors.length === 0, '提交流程不应有 JS 报错：' + errors.join(' | '));
+  assert(badResponses.length === 0, '提交流程不应有网络失败：' + badResponses.join(' | '));
+
+  // Service Worker 升级到 v4 后应清理旧缓存，并缓存最新 83 城数据
+  const cacheInfo = await page.evaluate(async () => {
+    for (let i = 0; i < 50; i++) {
+      const keys = await caches.keys();
+      const core = keys.filter((k) => k.indexOf('citywalk-core-') === 0);
+      if (core.length) {
+        const c = await caches.open(core[0]);
+        const r = await c.match('/js/data.js');
+        const t = r ? await r.text() : '';
+        if (t.indexOf("name: '萍乡'") !== -1) {
+          return { keys: keys, core: core[0], dataCities: (t.match(/spots: \[/g) || []).length };
+        }
+      }
+      await new Promise((res) => setTimeout(res, 200));
+    }
+    return { keys: await caches.keys(), core: null, dataCities: -1 };
+  });
+  assert(cacheInfo.core && cacheInfo.core.indexOf('v4') !== -1, 'Service Worker 应升级到 v4，实际 ' + cacheInfo.core);
+  assert(cacheInfo.dataCities === 83, 'v4 缓存中的 data.js 应为 83 城，实际 ' + cacheInfo.dataCities);
+  assert(cacheInfo.keys.every((k) => k.indexOf('v3') === -1), '旧版 v3 缓存应被清理，实际 ' + cacheInfo.keys.join(','));
+
+  // 模拟推荐接口彻底失败（同步抛错），流程也必须给出本地兜底城市而不是卡住
+  await page.click('#btn-repick');
+  await page.waitForSelector('.quiz-question');
+  await page.evaluate(() => {
+    window.AppLLM.recommendCity = function () { throw new Error('SIMULATED_RECOMMEND_FAIL'); };
+  });
+  for (let i = 0; i < 5; i++) {
+    const opts = await page.$$('.keyword-sticker');
+    await opts[i % opts.length].click();
+    await page.click('#btn-next');
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await page.waitForSelector('.result-city-name', { timeout: 10000 });
+  const fallbackCity = await page.evaluate(() => ({
+    city: (document.querySelector('.result-city-name') || {}).textContent || '',
+    thinking: !!document.querySelector('.thinking-box')
+  }));
+  assert(fallbackCity.city.trim().length > 0, '推荐接口失败时也应展示兜底城市');
+  assert(fallbackCity.thinking === false, '推荐接口失败后不应停留在加载态');
   await context.close();
 });
 

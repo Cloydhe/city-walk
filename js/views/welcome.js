@@ -33,7 +33,7 @@ function renderWelcome(el) {
     '</svg>' +
 
     '<div class="welcome-lines">' + lines + '</div>' +
-    '<p class="welcome-sub">回答三个小问题，让心情替你选一座城</p>' +
+    '<p class="welcome-sub">回答五个小问题，让心情替你选一座城</p>' +
     '<div class="welcome-start"><button class="crayon-btn primary" id="btn-start">开始探索 →</button></div>' +
 
     // 脚印虚线小径

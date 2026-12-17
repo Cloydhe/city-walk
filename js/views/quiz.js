@@ -60,6 +60,19 @@ function renderQuiz(el) {
   });
 }
 
+/** 推荐失败时的最后兜底：按硬约束挑一座城市，保证流程不会停在加载态 */
+function fallbackResult(answers) {
+  var pool = D.CITIES.filter(function (c) {
+    return ['region', 'terrain'].every(function (k) {
+      var v = answers[k];
+      return !v || v === '都可以' || c.tags.indexOf(v) !== -1;
+    });
+  });
+  if (!pool.length) pool = D.CITIES;
+  var city = pool[0];
+  return { cityId: city.id, reason: city.desc, source: 'local' };
+}
+
 /** 提交关键词 → 大模型/本地推荐 */
 function submitQuiz(el, answers) {
   console.log('[CityWalk] 提交关键词:', answers);
@@ -69,10 +82,20 @@ function submitQuiz(el, answers) {
     '<p>正在对着地图翻找适合你的城市…</p>' +
     '</div>');
 
-  L.recommendCity(answers).then(function (res) {
+  // Promise.resolve 包裹一层，连 recommendCity 同步抛错也能被下面的 catch 兜住
+  Promise.resolve().then(function () {
+    return L.recommendCity(answers);
+  }).then(function (res) {
     console.log('[CityWalk] 推荐结果 city=' + res.cityId + ' source=' + res.source);
     AppState.result = { cityId: res.cityId, reason: res.reason, source: res.source };
     AppState.quiz = null; // 清空本次选择
+    go('/recommend/result');
+  }).catch(function (err) {
+    // 任何异常都不能让页面卡在"正在翻找"：记录日志并走本地兜底
+    console.error('[CityWalk] 推荐失败，使用本地兜底:', err);
+    var fb = fallbackResult(answers);
+    AppState.result = { cityId: fb.cityId, reason: fb.reason, source: fb.source };
+    AppState.quiz = null;
     go('/recommend/result');
   });
 }
